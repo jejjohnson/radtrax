@@ -159,12 +159,12 @@ is a protocol (`OpacityProvider`, `RTSolver`, `Surface`, `Instrument`,
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jejjohnson/radtrax/main/docs/assets/ecosystem-dark.svg">
-    <img alt="radtrax in the stack: a GeoModels package that plumax builds on. It depends on gaussx, lineax and optimistix in Numerics and on geonnax in GeoML; vardax, for v1's optimal estimation, will arrive through a planned var extra; georeader, geotoolz and pipekit arrive through the geo extra" src="https://raw.githubusercontent.com/jejjohnson/radtrax/main/docs/assets/ecosystem-light.svg" width="100%">
+    <img alt="radtrax in the stack: a GeoModels package that plumax builds on. It depends on gaussx, lineax and optimistix in Numerics and on functax in Core; vardax, for v1's optimal estimation, will arrive through a planned var extra; georeader, geotoolz and pipekit arrive through the geo extra" src="https://raw.githubusercontent.com/jejjohnson/radtrax/main/docs/assets/ecosystem-light.svg" width="100%">
   </picture>
 </p>
 
 radtrax is a GeoModels package, and every dependency points down a layer:
-to Numerics (gaussx, lineax, optimistix), to GeoML (geonnax now, vardax for
+to Numerics (gaussx, lineax, optimistix), to Core (functax), to GeoML (vardax for
 v1's optimal estimation) and, through `[geo]`, to the GeoStack readers and
 pipelines. It never imports plumax: plume physics uses radiative transfer,
 not the other way round. The rules are in geostack's
@@ -174,7 +174,7 @@ and `tests/test_dependency_rules.py` checks them here.
 ## Install
 
 The base install is JAX-only: JAX, Equinox, jaxtyping, lineax, optimistix,
-gaussx, argminax, geonnax, geophysix and radiomax (with pipekit-array, their
+gaussx, argminax, functax, geophysix and radiomax (with pipekit-array, their
 array backend), plus NumPy, SciPy, xarray and scikit-learn for the matched
 filter's backgrounds. The extras add the rest:
 

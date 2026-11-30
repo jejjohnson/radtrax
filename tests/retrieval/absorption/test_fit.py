@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 import xarray as xr
 from _gradcheck import assert_gradients_match
-from geonnax.basis import legendre_polynomials
+from functax.basis.polynomial import legendre_polynomials
 
 from radtrax import DegenerateInputError, ForwardModel, ParameterError, ShapeError
 from radtrax.atmosphere import ViewingGeometry, afgl_us_standard
