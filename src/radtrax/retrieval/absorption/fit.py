@@ -25,7 +25,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import lineax as lx
-from geonnax.basis import legendre_polynomials
+from functax.basis.polynomial import legendre_polynomials
 from jaxtyping import Array, ArrayLike, Bool, Float
 
 from radtrax.exceptions import DegenerateInputError, ParameterError, ShapeError

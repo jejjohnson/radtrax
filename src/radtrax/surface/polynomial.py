@@ -10,7 +10,7 @@ A(\\nu) = \\sum_{k=0}^{K-1} a_k\\, P_k(x),\\qquad
 x = \\frac{2(\\nu - \\nu_{\\min})}{\\nu_{\\max} - \\nu_{\\min}} - 1,
 $$
 
-with ``P_k`` the Legendre polynomials (``geonnax.basis.legendre_polynomials``)
+with ``P_k`` the Legendre polynomials (``functax.basis.polynomial.legendre_polynomials``)
 on the window ``[ν_min, ν_max]``, where they are orthogonal. The surface is
 Lambertian at each wavenumber: ``R(ν) = A(ν)`` in every direction.
 
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import jax
 import jax.numpy as jnp
-from geonnax.basis import legendre_polynomials
+from functax.basis.polynomial import legendre_polynomials
 from jaxtyping import Array, ArrayLike, Float, Real
 
 from radtrax.atmosphere.geometry import ViewingGeometry

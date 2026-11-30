@@ -41,8 +41,8 @@ dependencies = [
     "gaussx>=0.6.12",
     # the curvature and retrieval diagnostics (argminax.curvature, argminax.diagnose).
     "argminax>=0.0.4",
-    # Legendre polynomials for the spectral albedo (geonnax.basis).
-    "geonnax>=0.0.9",
+    # Legendre polynomials for the spectral albedo (functax.basis.polynomial).
+    "functax[jax]>=0.0.6",
     # physical constants and the ideal-gas law.
     "geophysix>=0.0.10",
     # Planck's law, observation geometry, BRDF kernels and response matrices.
@@ -98,7 +98,6 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 [tool.uv.sources]
 argminax = { git = "https://github.com/jejjohnson/argminax", rev = "v0.0.4" }
 gaussx = { git = "https://github.com/jejjohnson/gaussx", rev = "v0.6.12" }
-geonnax = { git = "https://github.com/jejjohnson/geonnax", tag = "v0.0.9" }
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.10" }
 geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "543ad577824dc28e2997c450e413cc7018c7f7cc", subdirectory = "packages/geotoolz-ops" }
 geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "543ad577824dc28e2997c450e413cc7018c7f7cc", subdirectory = "packages/geotoolz-array" }

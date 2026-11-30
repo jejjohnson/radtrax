@@ -716,7 +716,7 @@ def architecture(theme: str) -> str:
             x0 + main_w / 2,
             y + 28,
             'built on <tspan font-weight="700" fill="' + t["ink"] + '">JAX · Equinox · '
-            "lineax · optimistix · gaussx · geonnax</tspan>",
+            "lineax · optimistix · gaussx · functax</tspan>",
             size=14,
             fill=t["muted"],
             anchor="middle",
@@ -781,7 +781,7 @@ def architecture(theme: str) -> str:
         "".join(b),
         "The radtrax layers: retrievals, the forward model, its components and "
         "the state and tables, built on JAX, Equinox, lineax, optimistix, gaussx "
-        "and geonnax, with the geo and hitran extras beside them",
+        "and functax, with the geo and hitran extras beside them",
     )
 
 
@@ -841,7 +841,7 @@ def ecosystem(theme: str) -> str:
         "GeoModels",
         "physical models; plumax imports radtrax, never the reverse",
     )
-    band(200, 130, "GeoML", "learning and assimilation")
+    band(200, 130, "GeoML and Core", "learning, assimilation and bases")
     band(352, 170, "Numerics", "solvers and operators")
     band(20, 502, "GeoStack", "readers and pipelines", x=810, w=270)
 
@@ -876,7 +876,7 @@ def ecosystem(theme: str) -> str:
     b.append(text(285, ry + 34, "imports", size=12, fill=t["muted"], anchor="middle"))
 
     vx = node(400, 248, 160, "vardax", "3D/4D-Var · OE", state="opt")
-    gx_ = node(160, 248, 160, "geonnax", "Legendre basis")
+    gx_ = node(160, 248, 160, "functax", "Legendre basis")
     nodes = {}
     for i, (name, sub, st) in enumerate(
         (
@@ -979,8 +979,8 @@ def ecosystem(theme: str) -> str:
         H,
         "".join(b),
         "Where radtrax sits: a GeoModels package that plumax builds on; it "
-        "depends on gaussx, lineax and optimistix in Numerics and geonnax in "
-        "GeoML, will take vardax through a planned v1 var extra, and takes "
+        "depends on gaussx, lineax and optimistix in Numerics and functax in "
+        "Core, will take vardax through a planned v1 var extra, and takes "
         "georeader, geotoolz and pipekit through the geo extra",
     )
 

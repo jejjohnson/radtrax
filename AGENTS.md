@@ -55,10 +55,10 @@ GeoStack package graph gets a cycle.
 - **Layers point down: GeoModels → GeoML → Numerics.** radtrax is a
   GeoModels package (the layers and tiers are geostack's dependency graph;
   `tests/test_dependency_rules.py` is generated from it). It may depend on
-  Numerics (gaussx, lineax, optimistix), on GeoML (vardax holds the
-  variational machinery radtrax customises, #109, through `radtrax[var]`;
-  geonnax its Legendre basis, #106) and on GeoStack (georeader, geotoolz,
-  pipekit-ops, through `[geo]`). Nothing in Numerics or GeoML may import
+  Core (functax, its Legendre basis, #106), on Numerics (gaussx, lineax,
+  optimistix), on GeoML (vardax holds the variational machinery radtrax
+  customises, #109, through `radtrax[var]`) and on GeoStack (georeader,
+  geotoolz, pipekit-ops, through `[geo]`). Nothing in Numerics or GeoML may import
   radtrax. finitevolX and spectraldiffx are Numerics too, and radtrax may
   use them, but it does not today: a layer grid is three arrays and a band
   integration is a matrix product. plumax and somax share radtrax's
