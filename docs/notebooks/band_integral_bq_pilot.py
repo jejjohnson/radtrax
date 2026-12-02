@@ -46,7 +46,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from functax.quad import gauss_legendre
-from integrix.expect import WeightedBox, bayes_quad, kernel_mean
+from integrix.expect import Empirical, WeightedBox, bayes_quad, kernel_mean
 from scipy import stats
 
 
@@ -76,24 +76,44 @@ def dense_average(radiance):
 
 
 # %% [markdown]
-# For Bayesian quadrature the band is a measure: $\mathrm{d}\Pi(\lambda) = R(\lambda)\,\mathrm{d}\lambda / \int R$, an `integrix.expect.WeightedBox` whose density interpolates $R$ on the fine grid. Its kernel means $z_n = \int k(\lambda, \lambda_n)\,\mathrm{d}\Pi$ are computed numerically, with a 128-point Gauss–Legendre rule split at each node. Before trusting the comparison, check that this step is not the error source: against the dense sum, the kernel means agree to about $10^{-4}$ of their scale for every lengthscale the fits below choose, far below the 1 % errors that follow.
+# For Bayesian quadrature the band is a measure, $\mathrm{d}\Pi(\lambda) = R(\lambda)\,\mathrm{d}\lambda / \int R$, and BQ needs its kernel means $z_n = \int k(\lambda, \lambda_n)\,\mathrm{d}\Pi$ and its initial error $\iint k\,\mathrm{d}\Pi\,\mathrm{d}\Pi$. Two forms of the measure were tried:
+#
+# - an `integrix.expect.WeightedBox` whose density interpolates $R$, with kernel means computed by a 128-point Gauss–Legendre rule split at each node;
+# - an `integrix.expect.Empirical` measure on 0.5 nm bins of the response: 622 atoms at the bins' response-weighted centres, carrying the bins' summed weights, so every kernel mean and the initial error are exact finite sums over the same atoms.
+#
+# The cell below compares both with the dense sum over the fine grid. The weighted box is off by about $10^{-4}$ of the kernel means' scale, because the published response has a kink every nanometre. That error is too large for BQ on a smooth spectrum: the weights $K^{-1}z$ amplify it, and because the kernel means and the initial error come from different rules, the small posterior variance cancels to a negative number. In a first run of this notebook with the weighted box, the control below had larger errors than the piecewise-linear rule at 16 and 32 nodes, and a standard deviation of exactly zero (clipped). The binned measure is far closer to the dense sum for every lengthscale above a few nanometres, so the rest of the notebook uses it.
 
 # %%
+edges = np.arange(lo, hi + 0.5, 0.5)
+bin_index = np.digitize(wl, edges)
+bin_weight = np.bincount(bin_index, weights)
+bin_centre = np.bincount(bin_index, weights * wl)
+occupied = bin_weight > 0
+band = Empirical(
+    jnp.asarray((bin_centre[occupied] / bin_weight[occupied])[:, None]),
+    jnp.asarray(bin_weight[occupied]),
+)
 density = jnp.asarray(weights / np.gradient(wl))
 wl_j = jnp.asarray(wl)
-band = WeightedBox(
+weighted_box = WeightedBox(
     lambda x: jnp.interp(x[..., 0], wl_j, density), jnp.array([lo]), jnp.array([hi])
 )
-RULE = gauss_legendre(128)
+print(f"{int(occupied.sum())} atoms")
 
-check_nodes = np.linspace(lo, hi, 8)
+check_nodes = jnp.asarray(np.linspace(lo, hi, 8)[:, None])
 for ell in (5.0, 20.0, 80.0):
     kernel = kl.Matern(nu=2.5, lengthscale=ell, variance=1.0)
-    gram = kernel(jnp.asarray(check_nodes[:, None]), wl_j[:, None])
-    dense_z = np.asarray(gram) @ weights / weights.sum()
-    z = np.asarray(kernel_mean(kernel, band, jnp.asarray(check_nodes[:, None]), rule=RULE))
-    error = np.max(np.abs(z - dense_z)) / dense_z.max()
-    print(f"ℓ = {ell:4.0f} nm: largest kernel-mean error {error:.1e} of max z")
+    dense_z = np.asarray(kernel(check_nodes, wl_j[:, None])) @ weights / weights.sum()
+    rule = gauss_legendre(128)
+    box_z = np.asarray(kernel_mean(kernel, weighted_box, check_nodes, rule=rule))
+    binned_z = np.asarray(kernel_mean(kernel, band, check_nodes))
+    box_error = np.max(np.abs(box_z - dense_z)) / dense_z.max()
+    binned_error = np.max(np.abs(binned_z - dense_z)) / dense_z.max()
+    print(
+        f"ℓ = {ell:4.0f} nm: kernel-mean error {box_error:.1e} (weighted box), "
+        f"{binned_error:.1e} (binned) of max z"
+    )
+
 
 # %% [markdown]
 # ## 2. Atmospheres
@@ -171,7 +191,7 @@ def fit(nodes, centred, nugget):
 @eqx.filter_jit
 def quadrature(ell, amplitude, eta, nodes, centred):
     kernel = kl.Matern(nu=2.5, lengthscale=ell, variance=amplitude)
-    return bayes_quad(kernel, band, nodes[:, None], centred, rule=RULE, jitter=eta)
+    return bayes_quad(kernel, band, nodes[:, None], centred, jitter=eta)
 
 
 def place(n_nodes, placement, rng):
