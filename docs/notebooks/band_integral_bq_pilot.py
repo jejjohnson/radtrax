@@ -21,7 +21,7 @@
 #
 # A band-averaged radiance is $\bar L = \int R(\lambda) L(\lambda)\,\mathrm{d}\lambda / \int R(\lambda)\,\mathrm{d}\lambda$, the spectral radiance $L$ weighted by the band's response $R$. radtrax computes it on a fine grid, which is cheap when $L$ is cheap. When every $L(\lambda)$ is an expensive run, only a few wavelengths can be afforded, and the error from using few nodes goes unreported. Bayesian quadrature (BQ, `integrix.expect.bayes_quad`) puts a Gaussian-process prior on $L$ and returns the integral with a posterior standard deviation. This pilot ([radtrax#340](https://github.com/jejjohnson/radtrax/issues/340)) asks whether that standard deviation is honest on one real band before anyone relies on it.
 #
-# **Answer: not on this band.** The spectrum here is a smooth continuum under thousands of methane lines narrower than the node spacing. No rule gets below about 1 % with 32 nodes, and BQ's 95 % interval covers the truth far less often than 95 % of the time, even with a fitted nugget. Without the lines, BQ is accurate and its interval is wide enough. The tables below give the numbers.
+# **Answer: not for line-resolved radiances on this band.** The spectrum here is a smooth continuum under thousands of methane lines narrower than the node spacing. Those lines set the error: with 32 nodes every rule is still about 0.7–0.9 % off, and BQ is no more accurate than the trapezoid rule at the same nodes. Plain BQ's 95 % interval is far too narrow (it covers the truth 6–60 % of the time). With a nugget fitted to absorb the unresolved lines, the interval is honest from 16 to 24 nodes upward, but BQ then adds an error bar, not accuracy. On the same atmospheres without the lines, BQ is 10 to 1,000 times more accurate than the trapezoid rule and its interval is conservative. Section 7 gives the recommendation.
 #
 # **To rerun.** integrix and kernellib are not radtrax dependencies, and integrix's pins (gaussx 0.8.5, functax 0.0.15) conflict with radtrax's lock, so install them without their dependencies into radtrax's own environment and run the notebook with that environment's Python (integrix's Bayesian-quadrature tests pass on radtrax's pins: gaussx 0.6.12, functax 0.0.6):
 #
@@ -275,7 +275,7 @@ plt.show()
 # %% [markdown]
 # ## 6. Is the error bar honest?
 #
-# For each BQ variant: the mean of $\sigma_I$, the RMS of the actual error, and the coverage of the 95 % interval over the 100 atmospheres. With 100 trials, a calibrated interval's observed coverage falls in the **binomial band** below 95 % of the time (the 2.5 % and 97.5 % quantiles of Binomial(100, 0.95) / 100); the last column is the Clopper–Pearson 95 % interval of the observed coverage itself.
+# For each BQ variant: the mean of $\sigma_I$, the RMS of the actual error, and the coverage of the 95 % interval over the 100 atmospheres. With 100 trials, a calibrated interval's observed coverage falls in the **binomial band** printed below 95 % of the time (the 2.5 % and 97.5 % quantiles of Binomial(100, 0.95), divided by 100). The Clopper–Pearson column is the 95 % interval of the observed coverage itself. The verdict is *too narrow* below the band, *too wide* above it and *calibrated* inside it.
 
 # %%
 band_lo, band_hi = stats.binom.interval(0.95, N_ATMOSPHERES, 0.95)
@@ -295,10 +295,26 @@ for key, group in bq.groupby(["spectrum", "placement", "rule", "N"]):
             "RMS error": np.sqrt((group["error"] ** 2).mean()),
             "coverage": hits / len(group),
             "Clopper–Pearson": f"{interval.low:.2f}–{interval.high:.2f}",
-            "calibrated": band_lo <= hits <= band_hi,
+            "verdict": "too narrow"
+            if hits < band_lo
+            else "too wide"
+            if hits > band_hi
+            else "calibrated",
         }
     )
 calibration = pd.DataFrame(rows).set_index(["spectrum", "placement", "rule", "N"])
 calibration.style.format(
     {"mean sd": "{:.1e}", "RMS error": "{:.1e}", "coverage": "{:.2f}"}
 )
+
+# %% [markdown]
+# ## 7. Recommendation
+#
+# **Do not adopt BQ for B7 band integrals of line-resolved radiance.** Four results from the tables above support this.
+#
+# - **No accuracy gain.** With methane lines in the spectrum, BQ's error matches the piecewise-linear rule's at every $N$, about 2.4 % at 4 nodes and 0.7–0.9 % at 32. The lines are narrower than any affordable node spacing, so the integrand is rough at the scale of the nodes, and no rule using these nodes resolves it.
+# - **A plain Matérn prior gives a misleading bar.** Fitted by marginal likelihood, the prior reads the line structure as smooth variation, and its 95 % interval covers the truth only 6–18 % of the time on even nodes and 35–60 % on stratified ones.
+# - **A nugget makes the bar honest, but only with enough nodes.** Treating unresolved lines as white noise brings coverage into the binomial band at 16 and 32 even nodes and at 24 and 32 stratified ones. Below 16 nodes it stays too narrow. An error bar is then the whole benefit, and a sample standard error at the same nodes would be a cheaper way to get one; that alternative was not tested here.
+# - **The method is sound where its prior fits.** On the smooth continuum, BQ is 10–1,000 times more accurate than the trapezoid rule, and its interval is conservative (coverage 100 %, with $\sigma_I$ 6–30 times the actual error). That makes it worth revisiting for band integrals of quantities that are smooth at the node scale. This pilot measured that only on the control.
+#
+# Two implementation findings carry over to any adoption. First, a tabulated response needs exact kernel means: the numerical `WeightedBox` kernel means were too inaccurate for a smooth integrand (section 1), and the binned `Empirical` measure fixed that. Second, the spectrum here holds methane only; water vapour and CO₂ lines in a real B7 spectrum would make it rougher still, which would not change the conclusion.
