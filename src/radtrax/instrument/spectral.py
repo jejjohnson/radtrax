@@ -57,7 +57,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from jaxtyping import Array, ArrayLike, Float
-from radiomax.radiometry import gaussian_response, sampled_response_matrix
+from radiomax.radiometry import (
+    CompactResponse,
+    apply_response,
+    apply_response_adjoint,
+    compact_response,
+    gaussian_response,
+    sampled_response_matrix,
+)
 from radiomax.thermal import to_per_um
 
 from radtrax.exceptions import GridError, ParameterError, ShapeError
@@ -102,12 +109,24 @@ class Instrument(eqx.Module):
 class BandInstrument(Instrument):
     """Band integration with a spectral shift, ``y_b = Σ_g f_bg L(ν_g + δ)``.
 
+    On a fine grid a narrow band touches a few per cent of the nodes, so
+    :meth:`from_srf` also keeps the response in radiomax's compact form
+    (``radiomax.radiometry.compact_response``): each band's nonzero weights
+    and their nodes. The call and :meth:`adjoint` then apply that form, a
+    gather of ``K`` nodes per band instead of a product with ``G``. ``response``
+    stays the dense matrix, for reading and comparison; while ``compact`` is
+    set, the call does not read it, so a gradient or an ``eqx.tree_at`` on
+    ``response`` does not reach the band values (build with
+    ``compact=False`` to differentiate with respect to the response).
+
     Attributes:
         nu_cm: Wavenumber grid [cm⁻¹], strictly increasing, ``(G,)``.
         response: Spectral response per band on ``nu_cm``, each row summing
             to 1, ``(B, G)``.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
         band_names: One label per band.
+        compact: The same response as radiomax's ``CompactResponse``, or
+            ``None`` to apply ``response`` densely.
 
     Examples:
         >>> import jax.numpy as jnp
@@ -123,6 +142,7 @@ class BandInstrument(Instrument):
     response: Float[Array, "B G"]
     shift_cm: Float[Array, ""]
     band_names: tuple[str, ...] = eqx.field(static=True)
+    compact: CompactResponse | None
 
     def __init__(
         self,
@@ -130,10 +150,14 @@ class BandInstrument(Instrument):
         response: Float[ArrayLike, "B G"],
         shift_cm: Float[ArrayLike, ""] = 0.0,
         band_names: tuple[str, ...] | None = None,
+        *,
+        compact: CompactResponse | None = None,
     ) -> None:
         self.nu_cm = jnp.asarray(nu_cm, dtype=float)
         self.response = jnp.asarray(response, dtype=float)
         self.shift_cm = jnp.asarray(shift_cm, dtype=float)
+        # JAX arrays, so the integer tables are leaves under filter_jit too.
+        self.compact = None if compact is None else jax.tree.map(jnp.asarray, compact)
         n_bands = self.response.shape[0] if self.response.ndim == 2 else 0
         self.band_names = (
             tuple(f"B{b}" for b in range(n_bands))
@@ -161,20 +185,67 @@ class BandInstrument(Instrument):
             raise ShapeError(
                 f"BandInstrument: shift_cm must be a scalar, got {self.shift_cm.shape}."
             )
+        if self.compact is not None and (
+            self.compact.weights.shape[0] != self.response.shape[0]
+            or self.compact.column_weights.shape[0] != self.response.shape[1]
+        ):
+            raise ShapeError(
+                f"BandInstrument: the compact response of "
+                f"{self.compact.weights.shape[0]} bands on "
+                f"{self.compact.column_weights.shape[0]} nodes does not fit the "
+                f"response {self.response.shape}."
+            )
 
     @property
     def n_bands(self) -> int:
         """Number of bands ``B``."""
         return int(self.response.shape[0])
 
-    def __call__(self, radiance: Float[ArrayLike, " G"]) -> Float[Array, " B"]:
-        # L(ν_g + δ), linear on the grid, edge values beyond it            (G,)
+    def _shifted(self, radiance: Float[ArrayLike, " G"]) -> Float[Array, " G"]:
+        """``L(ν_g + δ)``, linear on the grid, edge values beyond it."""
         # On ν − ν₀, so δ is resolved to its own precision, not to ν's ulp
         # (4.9e-4 cm⁻¹ at 4300 cm⁻¹ in float32).
         rel = self.nu_cm - self.nu_cm[0]
-        shifted = jnp.interp(rel + self.shift_cm, rel, radiance)
+        return jnp.interp(rel + self.shift_cm, rel, radiance)
+
+    def __call__(self, radiance: Float[ArrayLike, " G"]) -> Float[Array, " B"]:
+        shifted = self._shifted(radiance)  # L(ν_g + δ)                      (G,)
+        if self.compact is not None:
+            # y_b = Σ_k w_bk L(ν_{i_bk} + δ), a gather of K nodes per band  (B,)
+            return apply_response(self.compact, shifted)
         # y_b = Σ_g f_bg L(ν_g + δ)                                         (B,)
         return self.response @ shifted
+
+    def adjoint(self, bands: Float[ArrayLike, " B"]) -> Float[Array, " G"]:
+        """The adjoint of the call, ``Sᵀ Aᵀ y``, from bands back to the grid.
+
+        ``A`` is the response (compact or dense) and ``S`` the shift's
+        interpolation, transposed by ``jax.linear_transpose``. It is the
+        transpose, which gradients of a misfit need, and not an inverse:
+        ``⟨I(L), y⟩ = ⟨L, I*(y)⟩``.
+
+        Args:
+            bands: ``y``, one value per band, ``(B,)``.
+
+        Returns:
+            ``Sᵀ Aᵀ y`` on :attr:`nu_cm`, ``(G,)``.
+
+        Examples:
+            >>> import jax.numpy as jnp
+            >>> instrument = BandInstrument(
+            ...     jnp.array([4300.0, 4300.1, 4300.2]),
+            ...     jnp.array([[0.5, 0.5, 0.0], [0.0, 0.5, 0.5]]),
+            ... )
+            >>> [float(g) for g in instrument.adjoint(jnp.array([2.0, 4.0]))]
+            [1.0, 3.0, 2.0]
+        """
+        y = jnp.asarray(bands, dtype=self.response.dtype)
+        if self.compact is not None:
+            g = apply_response_adjoint(self.compact, y)  # Aᵀ y            (G,)
+        else:
+            g = y @ self.response
+        (transposed,) = jax.linear_transpose(self._shifted, self.nu_cm)(g)
+        return transposed
 
     @classmethod
     def from_srf(
@@ -184,6 +255,8 @@ class BandInstrument(Instrument):
         *,
         shift_cm: Float[ArrayLike, ""] = 0.0,
         per_um: bool = False,
+        compact: bool | None = None,
+        threshold: float = 0.0,
     ) -> BandInstrument:
         """From a :class:`~radtrax.instrument.SpectralResponseFunction` built
         on the wavelengths of ``nu_cm``.
@@ -212,6 +285,15 @@ class BandInstrument(Instrument):
         $\\delta$ adds a relative error of about $2\\delta/\\tilde\\nu$
         (2e-4 for 0.1 cm⁻¹ at 900 cm⁻¹).
 
+        The response is also kept compact (``radiomax.radiometry.compact_response``)
+        when that stores fewer than half the entries of the dense matrix,
+        which a narrow band on a fine grid does. The compact form renormalises
+        each row to sum to 1, so with ``per_um=True``, whose rows do not, the
+        instrument stays dense. At ``threshold = 0`` the band values are the
+        dense ones to rounding; above it each band drops the weights under
+        ``τ`` of its peak, a share ``ε`` of its response, and moves by at most
+        ``ε (max L − min L)`` over its support.
+
         Args:
             srf: The SRF, on ``wavelengths_hr_nm = 1e7 / nu_cm[::-1]``.
             nu_cm: Wavenumber grid [cm⁻¹], strictly increasing, ``(G,)``.
@@ -219,12 +301,18 @@ class BandInstrument(Instrument):
             per_um: Return band radiance per µm [W m⁻² sr⁻¹ µm⁻¹] from
                 radiance per cm⁻¹ [W m⁻² sr⁻¹ (cm⁻¹)⁻¹]; otherwise the band
                 average is in the input's units.
+            compact: ``None`` keeps the compact form when it stores under half
+                the dense entries, ``True`` always and ``False`` never (to
+                differentiate with respect to ``response``).
+            threshold: ``τ``, the share of each band's peak below which a
+                weight is dropped from the compact form; 0 keeps every nonzero.
 
         Returns:
             The instrument, ``(G,) → (B,)``.
 
         Raises:
             ValueError: If the SRF is on a different grid.
+            ParameterError: If ``compact=True`` with ``per_um=True``.
 
         Examples:
             A flat spectrum per µm, $L_{\\tilde\\nu} = c \\cdot 10^4 / \\tilde\\nu^2$,
@@ -253,9 +341,17 @@ class BandInstrument(Instrument):
                 "1e7 / nu_cm[::-1] (the wavenumber grid in ascending wavelength)."
             )
         response = srf.matrix[:, ::-1]  # (B, G), rows summing to 1
+        kept = None
         if per_um:  # f_bg = w_bg ν_g² / 10⁴, so y_b = Σ_g w_bg L_λ(ν_g)
+            if compact:
+                raise ParameterError(
+                    "BandInstrument.from_srf: per_um=True keeps a dense response; "
+                    "its rows do not sum to 1, which the compact form requires."
+                )
             response = np.asarray(to_per_um(response, nu))
-        return cls(nu, response, shift_cm, srf.band_names)
+        elif compact is not False:
+            kept = _compact_response(response, threshold, always=bool(compact))
+        return cls(nu, response, shift_cm, srf.band_names, compact=kept)
 
 
 class GaussianInstrument(Instrument):
@@ -388,6 +484,16 @@ class GaussianInstrument(Instrument):
             shift_nm=shift_nm,
             band_names=srf.band_names,
         )
+
+
+def _compact_response(
+    response: Float[np.ndarray, "B G"], threshold: float, *, always: bool
+) -> CompactResponse | None:
+    """radiomax's compact form, when it stores under half the dense entries."""
+    kept = compact_response(response, threshold=threshold)
+    # weights by band and by node, and the rows kept dense
+    stored = kept.weights.size + kept.column_weights.size + kept.dense_rows.size
+    return kept if always or stored < response.size / 2 else None
 
 
 def _check_increasing(nu_cm: Float[Array, " G"], name: str) -> None:
