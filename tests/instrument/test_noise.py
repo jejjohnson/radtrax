@@ -41,7 +41,9 @@ def test_covariance_is_a_positive_diagonal_operator(
     assert bool(jnp.all(gaussx_linalg.diag(cov) > 0))
     # gaussx_linalg.solve dispatches on the diagonal: S⁻¹ v is v / σ².
     np.testing.assert_allclose(gaussx_linalg.solve(cov, Y), Y / variance, rtol=1e-14)
-    np.testing.assert_allclose(gaussx_linalg.logdet(cov), jnp.log(variance).sum(), rtol=1e-14)
+    np.testing.assert_allclose(
+        gaussx_linalg.logdet(cov), jnp.log(variance).sum(), rtol=1e-14
+    )
     # The positive-definite tag is what lets lineax's CG take it.
     cg = lx.linear_solve(cov, Y, lx.CG(rtol=1e-12, atol=1e-12)).value
     np.testing.assert_allclose(cg, Y / variance, rtol=1e-10)
@@ -104,9 +106,9 @@ def test_snr_covariance_gradient_in_the_signal() -> None:
 def test_noise_models_jit_and_vmap_over_pixels() -> None:
     noise = SNRNoise(SNR, FLOOR)
     pixels = jnp.stack([Y, 2 * Y])
-    variance = eqx.filter_jit(eqx.filter_vmap(lambda y: gaussx_linalg.diag(noise.covariance(y))))(
-        pixels
-    )
+    variance = eqx.filter_jit(
+        eqx.filter_vmap(lambda y: gaussx_linalg.diag(noise.covariance(y)))
+    )(pixels)
     np.testing.assert_allclose(variance[1], (2 * Y / SNR) ** 2 + FLOOR**2, rtol=1e-15)
 
 

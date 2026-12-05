@@ -27,7 +27,6 @@ from typing import Literal
 
 import equinox as eqx
 import gaussx_infer
-import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -74,7 +73,9 @@ class NoiseModel(eqx.Module):
             The noise ``ε``, ``(B,)``.
         """
         y = jnp.asarray(y, dtype=float)
-        return gaussx_infer.sample_mvn(jnp.zeros_like(y), self.covariance(y), key=key)[0]
+        return gaussx_infer.sample_mvn(jnp.zeros_like(y), self.covariance(y), key=key)[
+            0
+        ]
 
     def log_prob(
         self, y_obs: Float[ArrayLike, " B"], y_model: Float[ArrayLike, " B"]
@@ -108,9 +109,11 @@ class DiagonalNoise(NoiseModel):
     Examples:
         >>> import jax.numpy as jnp
         >>> noise = DiagonalNoise(jnp.array([0.1, 0.2]))
-        >>> import gaussx_infer
         >>> import gaussx_linalg
-        >>> [round(v, 6) for v in gaussx_linalg.diag(noise.covariance(jnp.ones(2))).tolist()]
+        >>> [
+        ...     round(v, 6)
+        ...     for v in gaussx_linalg.diag(noise.covariance(jnp.ones(2))).tolist()
+        ... ]
         [0.01, 0.04]
     """
 
@@ -142,9 +145,10 @@ class SNRNoise(NoiseModel):
     Examples:
         >>> import jax.numpy as jnp
         >>> noise = SNRNoise(snr=jnp.array([100.0]), floor=jnp.array([0.03]))
-        >>> import gaussx_infer
         >>> import gaussx_linalg
-        >>> round(float(gaussx_linalg.diag(noise.covariance(jnp.array([4.0])))[0]), 6)
+        >>> round(
+        ...     float(gaussx_linalg.diag(noise.covariance(jnp.array([4.0])))[0]), 6
+        ... )
         0.0025
     """
 
