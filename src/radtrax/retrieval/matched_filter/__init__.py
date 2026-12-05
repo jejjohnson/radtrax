@@ -22,7 +22,7 @@ Architecture
 - **Application** (``core``) — the per-pixel score evaluation runs in JAX
   and dispatches on gaussx operator structure. Covariance estimators return
   a :class:`lineax.AbstractLinearOperator` (dense, low-rank + Tikhonov via
-  :class:`gaussx.LowRankUpdate`, etc.) so the kernel is single-implementation.
+  :class:`gaussx_linalg.LowRankUpdate`, etc.) so the kernel is single-implementation.
 - **Target signatures** (``target``) — derived from an existing
   :class:`radtrax.retrieval.var3d.RadianceObservationModel` via
   :func:`jax.jvp` (directional derivatives) or a finite-amplitude secant,

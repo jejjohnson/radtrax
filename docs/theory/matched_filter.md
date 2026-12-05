@@ -133,7 +133,8 @@ $$ (eq-mf-apply)
 That is one linear solve and one dot product per scene, followed by one dot product per pixel (a single BLAS call when vectorised over the image). This is what `apply_image` in `core.py` does; the sketch below leaves out its check that $z > 0$, and it gives the same scores as `apply_image` to the last bit on a random cube:
 
 ```python
-import gaussx as gx
+import gaussx_linalg
+import gaussx_sketch
 import jax.numpy as jnp
 import lineax as lx
 from jaxtyping import Array, Float
@@ -149,7 +150,7 @@ def apply_image(
 ) -> Float[Array, "H W"]:
     # today (gaussx)
     # w = Σ_y⁻¹ J_h, one structured solve per scene
-    w = gx.solve(cov_op, target)                             # (B,) → (B,)
+    w = gaussx_linalg.solve(cov_op, target)                             # (B,) → (B,)
     # z = J_hᵀ Σ_y⁻¹ J_h
     z = jnp.dot(target, w)                                   # (B,) → ()
     # r = y − μ_y, for every pixel
@@ -159,7 +160,7 @@ def apply_image(
     return scores / z                                        # (H, W) → (H, W)
 ```
 
-The key move is `gx.solve(cov_op, target)`. Since `cov_op` is an abstract `lineax.AbstractLinearOperator`, the solve dispatches on structure: a dense operator triggers a Cholesky, a diagonal operator a per-element divide, and a low-rank update $\sigma_\text{tik}^2 \mat{I} + \mat{V} \op{diag}(\gvect{\sigma}^2) \mat{V}^\top$ triggers Woodbury, with no change to the kernel above.
+The key move is `gaussx_linalg.solve(cov_op, target)`. Since `cov_op` is an abstract `lineax.AbstractLinearOperator`, the solve dispatches on structure: a dense operator triggers a Cholesky, a diagonal operator a per-element divide, and a low-rank update $\sigma_\text{tik}^2 \mat{I} + \mat{V} \op{diag}(\gvect{\sigma}^2) \mat{V}^\top$ triggers Woodbury, with no change to the kernel above.
 
 ## 3. Four flavours of $\gmat{\Sigma}_y$
 
@@ -182,7 +183,7 @@ The four reference files in `jej_vc_snippets/methane_retrieval/` originally wrot
   - same
 * - `estimate_cov_lowrank`
   - $\sigma_\text{tik}^2 \mat{I} + \mat{V} \op{diag}(\gvect{\sigma}^2) \mat{V}^\top$, $\mat{V}$ from a randomised SVD
-  - `gaussx.LowRankUpdate` (Woodbury)
+  - `gaussx_linalg.LowRankUpdate` (Woodbury)
   - $\mathcal{O}(B r + r^3)$ once, then $\mathcal{O}(B)$
 * - `gmm_cluster_background`
   - $(\gvect{\mu}_y^{(k)}, \gmat{\Sigma}_y^{(k)})$ per GMM cluster $k = 1, \ldots, K$
@@ -190,7 +191,7 @@ The four reference files in `jej_vc_snippets/methane_retrieval/` originally wrot
   - per-cluster amortised
 :::
 
-The Ledoit–Wolf and OAS estimators come from `sklearn.covariance`, and both shrink toward the scaled identity in the table; the randomised SVD of the low-rank estimator is `gaussx.randomized_svd` (Halko–Martinsson–Tropp, in JAX). The background estimation is off the JAX gradient path (the background is treated as a fixed input), so we lean on scikit-learn freely there. Only the per-pixel *application* stays in JAX, vectorised with `jax.vmap` or `einsum` for GPU-friendly batching.
+The Ledoit–Wolf and OAS estimators come from `sklearn.covariance`, and both shrink toward the scaled identity in the table; the randomised SVD of the low-rank estimator is `gaussx_sketch.randomized_svd` (Halko–Martinsson–Tropp, in JAX). The background estimation is off the JAX gradient path (the background is treated as a fixed input), so we lean on scikit-learn freely there. Only the per-pixel *application* stays in JAX, vectorised with `jax.vmap` or `einsum` for GPU-friendly batching.
 
 ### 3.1 Why low-rank plus Tikhonov matters
 
@@ -200,7 +201,7 @@ $$
 \gmat{\Sigma}_y^{-1} = \sigma_\text{tik}^{-2} \mat{I} - \sigma_\text{tik}^{-4} \mat{V} \left(\op{diag}(\gvect{\sigma}^2)^{-1} + \sigma_\text{tik}^{-2} \mat{V}^\top \mat{V}\right)^{-1} \mat{V}^\top
 $$ (eq-woodbury)
 
-The inner inverse is $r \times r$, so $\vect{w} = \gmat{\Sigma}_y^{-1} \mat{J}_h$ costs $\mathcal{O}(B r + r^3)$ instead of $\mathcal{O}(B^3)$. For a typical hyperspectral methane setup ($B = 400$, $r = 16$) this is a ~1000× speedup on the MF precompute, which the user only sees in that [`estimate_cov_lowrank`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/background.py) returns a `gaussx.LowRankUpdate` instead of a dense operator.
+The inner inverse is $r \times r$, so $\vect{w} = \gmat{\Sigma}_y^{-1} \mat{J}_h$ costs $\mathcal{O}(B r + r^3)$ instead of $\mathcal{O}(B^3)$. For a typical hyperspectral methane setup ($B = 400$, $r = 16$) this is a ~1000× speedup on the MF precompute, which the user only sees in that [`estimate_cov_lowrank`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/background.py) returns a `gaussx_linalg.LowRankUpdate` instead of a dense operator.
 
 ## 4. Relationship to 3D-Var
 
@@ -300,11 +301,11 @@ The pieces of [`radtrax.retrieval.matched_filter`](https://github.com/jejjohnson
 * - Module
   - Role
 * - [`core.py`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/core.py)
-  - `apply_pixel`, `apply_image`, `matched_filter_snr`, `detection_threshold`: {eq}`eq-mf`, {eq}`eq-snr` and {eq}`eq-threshold`. Dispatches on the structure of `cov_op` via `gaussx.solve`.
+  - `apply_pixel`, `apply_image`, `matched_filter_snr`, `detection_threshold`: {eq}`eq-mf`, {eq}`eq-snr` and {eq}`eq-threshold`. Dispatches on the structure of `cov_op` via `gaussx_linalg.solve`.
 * - [`target.py`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/target.py)
   - `linear_target_from_obs` (JVP), `nonlinear_target_from_obs` (finite amplitude) and `unit_absorption_target` (log radiance on the layered `ForwardModel`).
 * - [`background.py`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/background.py)
-  - `estimate_mean` (robust variants) and `estimate_cov_{empirical,shrunk,lowrank}`: scikit-learn or `gaussx.randomized_svd` in, `lineax`/`gaussx` operators out.
+  - `estimate_mean` (robust variants) and `estimate_cov_{empirical,shrunk,lowrank}`: scikit-learn or `gaussx_sketch.randomized_svd` in, `lineax`/`gaussx` operators out.
 * - [`cluster.py`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/cluster.py)
   - `gmm_cluster_background` and `adaptive_window_background`: a spatially varying $(\gvect{\mu}_y, \gmat{\Sigma}_y)$ when the scene is heterogeneous.
 * - [`streaming.py`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/matched_filter/streaming.py)

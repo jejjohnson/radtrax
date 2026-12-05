@@ -13,8 +13,8 @@ product of length ``n_bands``.
 
 This module wraps that into a single kernel that works for any
 :class:`lineax.AbstractLinearOperator` covariance — dense, diagonal, low-rank
-+ Tikhonov (Woodbury via :class:`gaussx.LowRankUpdate`), or Kronecker. The
-solve is dispatched via :func:`gaussx.solve`, so the MF caller never sees the
++ Tikhonov (Woodbury via :class:`gaussx_linalg.LowRankUpdate`), or Kronecker. The
+solve is dispatched via :func:`gaussx_linalg.solve`, so the MF caller never sees the
 structure.
 
 Ported from plumax 0.1.2 at 28f257e (``src/plumax/matched_filter/core.py``); only import paths changed.
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -68,7 +68,7 @@ def validate_mf_inputs(cov_op: LinearOperator, target: Float[ArrayLike, " B"]) -
         not strictly positive (singular or indefinite covariance along the
         target direction).
     """
-    w = gx.solve(cov_op, target)
+    w = gaussx_linalg.solve(cov_op, target)
     target_norm_sq = jnp.dot(target, w)
     _check_target_energy(target, target_norm_sq)
 
@@ -89,8 +89,8 @@ def apply_pixel(
         Background mean spectrum, shape ``(n_bands,)``.
     cov_op
         Background covariance as a :class:`lineax.AbstractLinearOperator`. Any
-        structure is fine — :func:`gaussx.solve` dispatches on operator type
-        (Woodbury for :class:`gaussx.LowRankUpdate`, Cholesky for dense, etc.).
+        structure is fine — :func:`gaussx_linalg.solve` dispatches on operator type
+        (Woodbury for :class:`gaussx_linalg.LowRankUpdate`, Cholesky for dense, etc.).
     target
         Target signature ``t(ν)``, shape ``(n_bands,)`` — typically the
         radiance Jacobian ``∂L/∂VMR`` at the background state.

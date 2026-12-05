@@ -1,14 +1,14 @@
 """Background covariance constructor tests.
 
 Each ``B`` operator must:
-1. Be PD (gaussx.solve returns finite values).
+1. Be PD (gaussx_linalg.solve returns finite values).
 2. Round-trip via Cholesky: ``U Uᵀ x ≈ B x``.
 3. Match a dense reference for small problems (sanity check on structure).
 """
 
 from __future__ import annotations
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -30,7 +30,7 @@ jax.config.update("jax_enable_x64", True)
 def test_diagonal_solve_is_per_element_division():
     B = build_diagonal_background(0.5, n_pixels=4)
     r = jnp.asarray([1.0, 2.0, 3.0, 4.0])
-    x = gx.solve(B, r)
+    x = gaussx_linalg.solve(B, r)
     np.testing.assert_allclose(np.asarray(x), np.asarray(r) / 0.5, atol=1e-12)
 
 
@@ -55,7 +55,7 @@ def test_kronecker_round_trip_via_cholesky():
         length_scale_y=2.0,
         length_scale_x=2.0,
     )
-    U = gx.cholesky(B)
+    U = gaussx_linalg.cholesky(B)
     rng = np.random.default_rng(0)
     x = jnp.asarray(rng.standard_normal(9))
     # B @ x  vs  U (Uᵀ x)
@@ -65,7 +65,7 @@ def test_kronecker_round_trip_via_cholesky():
 
 
 def test_kronecker_solve_matches_dense():
-    """For a tiny problem, gaussx.solve should match np.linalg.solve."""
+    """For a tiny problem, gaussx_linalg.solve should match np.linalg.solve."""
     ny, nx = 2, 3
     var, ly, lx_scale = 0.01, 1.5, 2.0
     B = build_kronecker_background(
@@ -81,7 +81,7 @@ def test_kronecker_solve_matches_dense():
     rng = np.random.default_rng(1)
     r = rng.standard_normal(n)
     expected = np.linalg.solve(Bdense, r)
-    actual = np.asarray(gx.solve(B, jnp.asarray(r)))
+    actual = np.asarray(gaussx_linalg.solve(B, jnp.asarray(r)))
     np.testing.assert_allclose(actual, expected, atol=1e-8)
 
 
@@ -93,7 +93,7 @@ def test_lowrank_solve_runs():
     samples = rng.standard_normal((20, 8))
     B = build_lowrank_background(samples=samples, rank=3, regularization=1e-3)
     r = jnp.asarray(rng.standard_normal(8))
-    x = gx.solve(B, r)
+    x = gaussx_linalg.solve(B, r)
     np.testing.assert_allclose(np.asarray(B.mv(x)), np.asarray(r), atol=1e-7)
 
 

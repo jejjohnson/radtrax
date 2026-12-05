@@ -23,7 +23,7 @@ Both transforms expose the same minimal interface:
 - ``project_gradient(g_x) → g_xi``  (chain rule for the prior gradient when
   you're working with the cost-in-x form; not used in JAX autodiff paths)
 
-We rely on :func:`gaussx.cholesky` to produce ``U`` as a structured operator,
+We rely on :func:`gaussx_linalg.cholesky` to produce ``U`` as a structured operator,
 so the whitening cost stays ``O(B-solve)`` rather than ``O(N²)`` for any of
 the structured ``B`` flavours in :mod:`.background`.
 
@@ -36,7 +36,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import equinox as eqx
-import gaussx as gx
+import gaussx_linalg
 import jax.numpy as jnp
 import lineax as lx
 from jaxtyping import Array, ArrayLike, Float
@@ -92,13 +92,13 @@ class WhiteningTransform(eqx.Module):
 
     @classmethod
     def from_background(cls, background: LinearOperator) -> WhiteningTransform:
-        """Factor ``B = U Uᵀ`` via :func:`gaussx.cholesky`.
+        """Factor ``B = U Uᵀ`` via :func:`gaussx_linalg.cholesky`.
 
         gaussx returns a structured triangular operator (preserving Kronecker /
         low-rank-update structure), so subsequent matvecs and inverse-solves
         stay in the cheap regime.
         """
-        U = gx.cholesky(background)
+        U = gaussx_linalg.cholesky(background)
         return cls(cholesky_op=U)
 
     def apply(self, xi: Float[ArrayLike, " N"]) -> Float[Array, " N"]:
@@ -106,15 +106,15 @@ class WhiteningTransform(eqx.Module):
         return self.cholesky_op.mv(jnp.asarray(xi))
 
     def apply_inverse(self, delta_x: Float[ArrayLike, " N"]) -> Float[Array, " N"]:
-        """``δx → U⁻¹ δx`` via :func:`gaussx.solve` for structured dispatch.
+        """``δx → U⁻¹ δx`` via :func:`gaussx_linalg.solve` for structured dispatch.
 
-        ``gaussx.cholesky`` returns operators that preserve their underlying
+        ``gaussx_linalg.cholesky`` returns operators that preserve their underlying
         structure (a Cholesky of a ``Kronecker`` is itself a ``Kronecker`` of
-        Cholesky factors); ``gaussx.solve`` knows how to dispatch on those,
+        Cholesky factors); ``gaussx_linalg.solve`` knows how to dispatch on those,
         whereas ``lineax.AutoLinearSolver`` would try to detect generic
         triangularity and raise ``NotImplementedError``.
         """
-        return gx.solve(self.cholesky_op, jnp.asarray(delta_x))
+        return gaussx_linalg.solve(self.cholesky_op, jnp.asarray(delta_x))
 
     def project_gradient(self, g_x: Float[ArrayLike, " N"]) -> Float[Array, " N"]:
         """``∂J/∂ξ = Uᵀ ∂J/∂δx`` — the chain rule for the explicit-cost form.

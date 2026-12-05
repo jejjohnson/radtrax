@@ -9,7 +9,7 @@ Read "The contracts" in `AGENTS.md` first. The protocol is `RTSolver` in `src/ra
 
 ## 1. Check it does not exist
 
-Search `docs/api/capabilities.md`. A change to the air mass or the path is a flag or a variation on `BeerLambert`, not a second solver; a different physics (scattering, emission) is a new `RTSolver` in `src/radtrax/solvers/<name>.py`. Do not hand-write a tridiagonal or fixed-point solve inside it: use `lineax`, `gaussx.BlockTriDiag` or `optimistix` (the "Reuse before you write" table in `AGENTS.md`).
+Search `docs/api/capabilities.md`. A change to the air mass or the path is a flag or a variation on `BeerLambert`, not a second solver; a different physics (scattering, emission) is a new `RTSolver` in `src/radtrax/solvers/<name>.py`. Do not hand-write a tridiagonal or fixed-point solve inside it: use `lineax`, `gaussx_linalg.BlockTriDiag` or `optimistix` (the "Reuse before you write" table in `AGENTS.md`).
 
 ## 2. Write the class
 

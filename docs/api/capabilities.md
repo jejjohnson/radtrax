@@ -377,7 +377,7 @@ current).
 | Name | Kind | What it does |
 |---|---|---|
 | `build_diagonal_background` | function | Build ``B = diag(σ²)`` as a :class:`lineax.DiagonalLinearOperator`. |
-| `build_kronecker_background` | function | Build ``B = σ² · (ρ_y ⊗ ρ_x)`` using :class:`gaussx.Kronecker`. |
+| `build_kronecker_background` | function | Build ``B = σ² · (ρ_y ⊗ ρ_x)`` using :class:`gaussx_linalg.Kronecker`. |
 | `build_lowrank_background` | function | Estimate ``B`` from a stack of state samples and wrap as ``λI + U D Uᵀ``. |
 
 ### Control-variable transforms for variational data assimilation. (`radtrax.retrieval.var3d.control`)
@@ -821,7 +821,7 @@ Structured Gaussian linear algebra for JAX: low-rank updates and Woodbury solves
 | `discrepancy_step_size` | function | Adaptive EKI tempering step: the data misfit controller. |
 | `discrete_lyapunov_solve` | function | Solve the discrete Lyapunov equation X − A X Aᵀ = B by diagonalising A. |
 | `discretize_mfd` | function | Discretise a linear SDE by matrix-fraction decomposition. |
-| `discretize_mfd_sequence` | function | Vectorised `gaussx.discretize_mfd` over a stack of steps Δt_1:T. |
+| `discretize_mfd_sequence` | function | Vectorised `gaussx_infer.discretize_mfd` over a stack of steps Δt_1:T. |
 | `eig` | function | Eigenvalues and eigenvectors of A, with structural dispatch. |
 | `eigh_generalized` | function | Generalised eigenproblem A v = γ B v, A symmetric and B symmetric PSD. |
 | `eigvals` | function | Eigenvalues of A only, with structural dispatch. |
@@ -907,7 +907,7 @@ Structured Gaussian linear algebra for JAX: low-rank updates and Woodbury solves
 | `localization_matrix` | function | Pairwise Gaspari-Cohn taper ρ(d(aₙ, bₘ); c). |
 | `localized_kalman_gain` | function | Ensemble Kalman gain with Hadamard (Schur-product) localization. |
 | `log_likelihood_expectation` | function | Expected log-likelihood of a callable under a Gaussian, by integration. |
-| `log_marginal_likelihood` | function | GP log marginal likelihood, by way of `gaussx.gaussian_log_prob`. |
+| `log_marginal_likelihood` | function | GP log marginal likelihood, by way of `gaussx_infer.gaussian_log_prob`. |
 | `log_partition` | function | Log-partition of a Gaussian in natural form, normaliser included. |
 | `logdet` | function | Log-determinant log ∣det A∣ with structural dispatch on the operator type. |
 | `love_cache` | function | Precompute a Lanczos approximation of Σ_y⁻¹ for fast GP variances. |
@@ -1017,7 +1017,7 @@ Structured Gaussian linear algebra for JAX: low-rank updates and Woodbury solves
 | `tikhonov_augment` | function | Observation augmentation for Tikhonov-regularised EKI (TEKI). |
 | `to_expectation` | function | Deprecated alias of `to_mean_cov`. |
 | `to_mean_cov` | function | Mean μ and covariance Σ of a Gaussian in natural form. |
-| `to_natural` | function | Deprecated alias of `gaussx.mean_cov_to_natural`. |
+| `to_natural` | function | Deprecated alias of `gaussx_infer.mean_cov_to_natural`. |
 | `toeplitz_sample` | function | Draw from 𝒩(0, toeplitz(t)) by circulant embedding and the FFT. |
 | `trace` | function | Trace tr(A) of an operator, with structural dispatch. |
 | `trace_and_diag` | function | Joint stochastic estimate of tr(A) and diag(A) from one probe pass. |

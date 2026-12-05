@@ -7,7 +7,7 @@ The standard incremental 3D-Var minimises
 over the increment ``δx = x − x_b``. Two versions live here:
 
 - :func:`build_cost_x` — model-space form. The prior term is evaluated
-  via :func:`gaussx.solve(B, δx)` so any structured ``B`` from
+  via :func:`gaussx_linalg.solve(B, δx)` so any structured ``B`` from
   :mod:`.background` works without materialisation.
 - :func:`build_cost_xi` — whitened (CVT) form. The prior term collapses
   to ``½ ξᵀ ξ`` and the obs term sees ``δx = U ξ`` via the supplied
@@ -31,7 +31,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import equinox as eqx
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -103,7 +103,7 @@ def build_cost_x(
         ``H : 2-D VMR field → obs cube``. Must be JAX-traceable.
     background_op : lineax operator
         ``B`` (any structured form from :mod:`.background`). The cost calls
-        ``gaussx.solve(B, δx_flat)`` once per gradient evaluation.
+        ``gaussx_linalg.solve(B, δx_flat)`` once per gradient evaluation.
     obs_inv_variance : float or Array
         ``R⁻¹``. Pass a scalar for ``R = σ² I`` or an array broadcastable
         against the obs cube for diagonal heteroscedastic noise.
@@ -118,9 +118,9 @@ def build_cost_x(
         delta_x = jnp.reshape(delta_x_flat, state_shape)
         x = x_b + delta_x
         residual = y - forward_fn(x)
-        # Prior term: ½ δxᵀ B⁻¹ δx. gx.quadratic_form is xᵀ B⁻¹ x via a single
-        # structurally-dispatched solve — the same op gx.solve does, one call.
-        prior = 0.5 * gx.quadratic_form(background_op, delta_x_flat)
+        # Prior term: ½ δxᵀ B⁻¹ δx. gaussx_linalg.quadratic_form is xᵀ B⁻¹ x via a single
+        # structurally-dispatched solve — the same op gaussx_linalg.solve does, one call.
+        prior = 0.5 * gaussx_linalg.quadratic_form(background_op, delta_x_flat)
         obs = 0.5 * jnp.sum(R_inv * residual * residual)
         return prior + obs
 

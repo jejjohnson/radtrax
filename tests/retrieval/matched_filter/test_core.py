@@ -75,11 +75,11 @@ def test_dense_and_lowrank_agree_on_same_cov(rng):
         jnp.asarray(cov_dense_mat),
         tags=frozenset({lx.symmetric_tag, lx.positive_semidefinite_tag}),
     )
-    import gaussx as gx
+    import gaussx_linalg
 
     # V is a general (non-orthonormal) factor here, so use the general
     # low_rank_plus_diag constructor (diag + V diag(d) Vᵀ), not the SVD variant.
-    cov_lr = gx.low_rank_plus_diag(
+    cov_lr = gaussx_linalg.low_rank_plus_diag(
         jnp.asarray(tikhonov * np.ones(B)), jnp.asarray(V), jnp.asarray(d)
     )
     target = jnp.asarray(rng.standard_normal(B))

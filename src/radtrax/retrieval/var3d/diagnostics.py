@@ -34,7 +34,7 @@ import warnings
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -161,7 +161,7 @@ def _hessian_posterior(
     )
     # ``throw=False`` returns the last CG iterate at max_steps rather than
     # raising: for diagnostics a noisy estimate beats a crash on one stiff probe.
-    solver = gx.CGSolver(
+    solver = gaussx_linalg.CGSolver(
         rtol=cg_rtol, atol=cg_atol, max_steps=cg_max_steps, throw=False
     )
     return amx_curvature.Laplace(jnp.zeros(state_size), precision, solver)
@@ -184,7 +184,7 @@ def averaging_kernel(
     A says how much a change in the true state moves the retrieved one
     (Rodgers 2000, ch. 2): A = I means the observations decide everything,
     A = 0 means the prior does. Each product with A is one CG solve with the
-    Hessian (and, in model space, one ``gaussx.solve`` with B), through
+    Hessian (and, in model space, one ``gaussx_linalg.solve`` with B), through
     :func:`argminax.diagnose.averaging_kernel`; A is never formed.
 
     Pass the Hessian that matches the space it was built in:

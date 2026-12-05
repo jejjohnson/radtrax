@@ -3,7 +3,7 @@
 Optimal estimation needs ``S_ε`` as a structured operator, and synthetic
 scenes need draws from it. A noise model returns ``S_ε(y)`` for the band
 values ``y`` it is evaluated at (signal-dependent noise needs ``y``), as a
-lineax operator tagged positive semidefinite (so ``gx.solve``, ``gx.logdet``
+lineax operator tagged positive semidefinite (so ``gaussx_linalg.solve``, ``gaussx_linalg.logdet``
 and ``lx.CG`` all take it), draws ``ε ~ 𝒩(0, S_ε(y))`` from a
 ``jax.random`` key the caller passes, and scores an observation with
 ``log 𝒩(y_obs | y, S_ε(y))``.
@@ -26,7 +26,8 @@ import abc
 from typing import Literal
 
 import equinox as eqx
-import gaussx as gx
+import gaussx_infer
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -48,7 +49,7 @@ class NoiseModel(eqx.Module):
 
     An abstract Equinox module, so ``filter_jit`` compiles each concrete
     model and a retrieval can take any of them. A subclass implements
-    ``covariance``; ``sample`` draws through ``gx.sample_mvn``, which
+    ``covariance``; ``sample`` draws through ``gaussx_infer.sample_mvn``, which
     dispatches on the operator's structure (``√σ² · z`` for a diagonal).
     """
 
@@ -73,12 +74,12 @@ class NoiseModel(eqx.Module):
             The noise ``ε``, ``(B,)``.
         """
         y = jnp.asarray(y, dtype=float)
-        return gx.sample_mvn(jnp.zeros_like(y), self.covariance(y), key=key)[0]
+        return gaussx_infer.sample_mvn(jnp.zeros_like(y), self.covariance(y), key=key)[0]
 
     def log_prob(
         self, y_obs: Float[ArrayLike, " B"], y_model: Float[ArrayLike, " B"]
     ) -> Float[Array, ""]:
-        """``log 𝒩(y_obs | y_model, S_ε(y_model))``, through ``gx.gaussian_log_prob``.
+        """``log 𝒩(y_obs | y_model, S_ε(y_model))``, through ``gaussx_infer.gaussian_log_prob``.
 
         The noise is evaluated at the modelled values, so for signal-dependent
         noise the ``log |S_ε|`` term depends on them too and is kept: dropping
@@ -92,7 +93,7 @@ class NoiseModel(eqx.Module):
             The log-density, a scalar.
         """
         y_model = jnp.asarray(y_model, dtype=float)
-        return gx.gaussian_log_prob(
+        return gaussx_infer.gaussian_log_prob(
             y_model, self.covariance(y_model), jnp.asarray(y_obs, dtype=float)
         )
 
@@ -107,8 +108,9 @@ class DiagonalNoise(NoiseModel):
     Examples:
         >>> import jax.numpy as jnp
         >>> noise = DiagonalNoise(jnp.array([0.1, 0.2]))
-        >>> import gaussx as gx
-        >>> [round(v, 6) for v in gx.diag(noise.covariance(jnp.ones(2))).tolist()]
+        >>> import gaussx_infer
+        >>> import gaussx_linalg
+        >>> [round(v, 6) for v in gaussx_linalg.diag(noise.covariance(jnp.ones(2))).tolist()]
         [0.01, 0.04]
     """
 
@@ -140,8 +142,9 @@ class SNRNoise(NoiseModel):
     Examples:
         >>> import jax.numpy as jnp
         >>> noise = SNRNoise(snr=jnp.array([100.0]), floor=jnp.array([0.03]))
-        >>> import gaussx as gx
-        >>> round(float(gx.diag(noise.covariance(jnp.array([4.0])))[0]), 6)
+        >>> import gaussx_infer
+        >>> import gaussx_linalg
+        >>> round(float(gaussx_linalg.diag(noise.covariance(jnp.array([4.0])))[0]), 6)
         0.0025
     """
 
