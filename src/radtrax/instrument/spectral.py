@@ -119,6 +119,15 @@ class BandInstrument(Instrument):
     :attr:`response` builds the dense matrix on demand. A dense instrument
     stores its matrix, a differentiable leaf, as before.
 
+    A compact instrument's tables are fixed: they are stored as float arrays
+    (the node and band indices too, exact up to 2⁵³) and read through
+    ``jax.lax.stop_gradient``, so ``jax.grad`` and ``eqx.filter_grad`` over
+    the instrument give them a zero gradient, an optimiser step leaves them
+    as they were, and the call and :meth:`adjoint` stay transposes of each
+    other. Only ``shift_cm`` (and a dense instrument's ``response``) is
+    differentiable. Its ``response`` is derived and cannot be replaced with
+    ``eqx.tree_at``; build a dense instrument (``compact=False``) for that.
+
     Attributes:
         nu_cm: Wavenumber grid [cm⁻¹], strictly increasing, ``(G,)``.
         response: Spectral response per band on ``nu_cm``, each row summing
@@ -126,8 +135,9 @@ class BandInstrument(Instrument):
             from ``compact`` for a compact one.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
         band_names: One label per band.
-        compact: The response as radiomax's ``CompactResponse``, or ``None``
-            for a dense instrument.
+        compact: The response as radiomax's ``CompactResponse`` with integer
+            index tables, outside the gradient, or ``None`` for a dense
+            instrument.
 
     Examples:
         >>> import jax.numpy as jnp
@@ -143,7 +153,7 @@ class BandInstrument(Instrument):
     _response: Float[Array, "B G"] | None
     shift_cm: Float[Array, ""]
     band_names: tuple[str, ...] = eqx.field(static=True)
-    compact: CompactResponse | None
+    _tables: CompactResponse | None
 
     def __init__(
         self,
@@ -155,12 +165,15 @@ class BandInstrument(Instrument):
         self.nu_cm = jnp.asarray(nu_cm, dtype=float)
         if isinstance(response, CompactResponse):
             self._response = None
-            # JAX arrays, so the integer tables are leaves under filter_jit too.
-            self.compact = jax.tree.map(jnp.asarray, response)
-            n_bands = int(self.compact.weights.shape[0])
+            # Float JAX arrays, indices too: leaves under filter_jit, and
+            # jax.grad accepts every leaf (it rejects integer ones).
+            self._tables = jax.tree.map(
+                lambda table: jnp.asarray(table, dtype=float), response
+            )
+            n_bands = int(self._tables.weights.shape[0])
         else:
             self._response = jnp.asarray(response, dtype=float)
-            self.compact = None
+            self._tables = None
             n_bands = self._response.shape[0] if self._response.ndim == 2 else 0
         self.shift_cm = jnp.asarray(shift_cm, dtype=float)
         self.band_names = (
@@ -176,8 +189,8 @@ class BandInstrument(Instrument):
             )
         _check_increasing(self.nu_cm, "BandInstrument")
         shape = (
-            (self.compact.weights.shape[0], self.compact.column_weights.shape[0])
-            if self.compact is not None
+            (self._tables.weights.shape[0], self._tables.column_weights.shape[0])
+            if self._tables is not None
             else self.response.shape
         )
         if len(shape) != 2 or shape[1] != self.nu_cm.shape[0]:
@@ -201,6 +214,22 @@ class BandInstrument(Instrument):
         return len(self.band_names)
 
     @property
+    def compact(self) -> CompactResponse | None:
+        """The compact response, its tables fixed, or ``None`` when dense."""
+        if self._tables is None:
+            return None
+        t = jax.lax.stop_gradient(self._tables)
+        index = jnp.int32  # node and band numbers, G and B far below 2³¹
+        return CompactResponse(
+            indices=t.indices.astype(index),
+            weights=t.weights,
+            dense_rows=t.dense_rows,
+            dense_bands=t.dense_bands.astype(index),
+            column_bands=t.column_bands.astype(index),
+            column_weights=t.column_weights,
+        )
+
+    @property
     # Unchecked at run time: eqx.tree_at reads this property with a placeholder
     # in place of the stored leaf.
     @typing.no_type_check
@@ -208,11 +237,23 @@ class BandInstrument(Instrument):
         """The response ``(B, G)``: the stored leaf, or built from ``compact``.
 
         A compact instrument builds it on every access, ``B × G`` numbers, so
-        code that needs only the band count reads :attr:`n_bands`.
+        code that needs only the band count reads :attr:`n_bands`. It is
+        derived, not stored, so ``eqx.tree_at`` cannot replace it.
+
+        Raises:
+            ParameterError: If ``eqx.tree_at`` targets a compact instrument's
+                response.
         """
         if self._response is not None:
             return self._response
-        assert self.compact is not None
+        assert self._tables is not None
+        if not isinstance(self._tables.weights, jax.Array):
+            # eqx.tree_at reads the property with placeholders for the leaves
+            raise ParameterError(
+                "BandInstrument: a compact instrument's response is derived from "
+                "its compact tables and cannot be replaced; build the instrument "
+                "with compact=False to set or differentiate its response."
+            )
         # row b of A is Aᵀ e_b
         return apply_response_adjoint(self.compact, jnp.eye(self.n_bands))
 
@@ -225,9 +266,10 @@ class BandInstrument(Instrument):
 
     def __call__(self, radiance: Float[ArrayLike, " G"]) -> Float[Array, " B"]:
         shifted = self._shifted(radiance)  # L(ν_g + δ)                      (G,)
-        if self.compact is not None:
+        compact = self.compact
+        if compact is not None:
             # y_b = Σ_k w_bk L(ν_{i_bk} + δ), a gather of K nodes per band  (B,)
-            return apply_response(self.compact, shifted)
+            return apply_response(compact, shifted)
         # y_b = Σ_g f_bg L(ν_g + δ)                                         (B,)
         return self.response @ shifted
 
@@ -255,8 +297,9 @@ class BandInstrument(Instrument):
             [1.0, 3.0, 2.0]
         """
         y = jnp.asarray(bands, dtype=self.nu_cm.dtype)
-        if self.compact is not None:
-            g = apply_response_adjoint(self.compact, y)  # Aᵀ y            (G,)
+        compact = self.compact
+        if compact is not None:
+            g = apply_response_adjoint(compact, y)  # Aᵀ y                 (G,)
         else:
             g = y @ self.response
         (transposed,) = jax.linear_transpose(self._shifted, self.nu_cm)(g)

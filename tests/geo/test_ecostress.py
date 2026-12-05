@@ -449,3 +449,13 @@ def test_one_l1b_granule() -> None:
     pixels = jnp.asarray(pixels[np.all(np.isfinite(pixels), axis=1)])  # (N, B)
     t_b = eqx.filter_vmap(lambda y: band_brightness_temperature(eco, y))(pixels)
     assert np.all((np.asarray(t_b) > 180.0) & (np.asarray(t_b) < 350.0))
+
+
+def test_instrument_passes_compact_and_threshold_to_from_srf() -> None:
+    dense = ecostress_instrument(NU, per_um=False, compact=False)
+    exact = ecostress_instrument(NU, per_um=False, compact=True, threshold=0.0)
+    assert dense.compact is None and exact.compact is not None
+    spectrum = jnp.asarray(1.0 + 0.3 * np.sin(NU / 23.0))
+    np.testing.assert_allclose(exact(spectrum), dense(spectrum), rtol=1e-12)
+    # per µm stays dense, whatever the threshold
+    assert ecostress_instrument(NU, threshold=0.1).compact is None

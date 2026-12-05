@@ -159,3 +159,44 @@ def test_the_observation_model_takes_a_compact_instrument(
     assert model.n_bands == srf.n_bands
     with pytest.raises(ValueError, match="does not align"):
         RadianceObservationModel(jnp.zeros(NU.size - 1), instrument)
+
+
+def test_the_compact_tables_are_fixed_under_filter_grad(
+    srf: SpectralResponseFunction,
+) -> None:
+    """A gradient step moves no table, so the adjoint stays the transpose."""
+    instrument = BandInstrument.from_srf(srf, NU, shift_cm=0.37)
+    radiance = _radiance()
+    grads = eqx.filter_grad(lambda inst: jnp.sum(inst(radiance) ** 2))(instrument)
+    tables = grads.compact
+    assert tables is not None
+    for table in jax.tree_util.tree_leaves(tables):
+        assert not np.any(np.asarray(table))
+    assert float(grads.shift_cm) != 0.0
+    # one gradient-descent step over every inexact leaf, as an optimiser takes
+    params, static = eqx.partition(instrument, eqx.is_inexact_array)
+    step = jax.tree.map(
+        lambda p, g: p - 0.1 * g, params, eqx.filter(grads, eqx.is_inexact_array)
+    )
+    moved = eqx.combine(step, static)
+    bands = jnp.asarray(np.random.default_rng(1).standard_normal(instrument.n_bands))
+    lhs = float(moved(radiance) @ bands)
+    assert float(radiance @ moved.adjoint(bands)) == pytest.approx(lhs, rel=1e-12)
+
+
+def test_jax_grad_over_a_compact_instrument(srf: SpectralResponseFunction) -> None:
+    # jax.grad takes every leaf, the index tables included (stored as floats)
+    instrument = BandInstrument.from_srf(
+        srf, NU, shift_cm=0.37, compact=True, threshold=0.0
+    )
+    dense = BandInstrument.from_srf(srf, NU, shift_cm=0.37, compact=False)
+    radiance = _radiance()
+    grads = jax.grad(lambda inst: jnp.sum(inst(radiance)))(instrument)
+    expected = jax.grad(lambda inst: jnp.sum(inst(radiance)))(dense)
+    np.testing.assert_allclose(grads.shift_cm, expected.shift_cm, rtol=1e-10)
+
+
+def test_a_compact_response_cannot_be_replaced(srf: SpectralResponseFunction) -> None:
+    instrument = BandInstrument.from_srf(srf, NU)
+    with pytest.raises(ParameterError, match="derived"):
+        eqx.tree_at(lambda inst: inst.response, instrument, jnp.zeros((30, NU.size)))

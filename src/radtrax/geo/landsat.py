@@ -186,6 +186,8 @@ def landsat_instrument(
     bands: Sequence[str] = ("B6", "B7"),
     shift_cm: float = 0.0,
     per_um: bool = False,
+    compact: bool | None = None,
+    threshold: float = 1e-6,
 ) -> BandInstrument:
     """Landsat 8/9 bands as a :class:`~radtrax.instrument.BandInstrument`.
 
@@ -199,9 +201,11 @@ def landsat_instrument(
     $$
 
     with ``f`` the SRF's row-normalised matrix, columns reversed. At zero
-    shift it is :meth:`SpectralResponseFunction.apply
+    shift a dense instrument is :meth:`SpectralResponseFunction.apply
     <radtrax.instrument.SpectralResponseFunction.apply>` of the same SRF on
-    the spectrum in ascending wavelength.
+    the spectrum in ascending wavelength; a compact one (the default when it
+    pays) drops each band's weights below ``threshold`` of its peak, a share
+    ``ε`` of its response, and is within ``ε (max L − min L)`` of it.
 
     For the thermal bands pass ``per_um=True``: the instrument then takes
     radiance per cm⁻¹ [W m⁻² sr⁻¹ (cm⁻¹)⁻¹] and returns the band average per
@@ -215,6 +219,12 @@ def landsat_instrument(
         bands: Band names, in order.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
         per_um: Band radiance per µm from radiance per cm⁻¹.
+        compact: Whether to keep only radiomax's compact response, as
+            :meth:`BandInstrument.from_srf
+            <radtrax.instrument.BandInstrument.from_srf>` takes it: ``None``
+            when it stores under half the dense entries; a ``per_um`` instrument stays dense.
+        threshold: ``τ``, the share of each band's peak below which a weight
+            is dropped from the compact form; 0 keeps every nonzero.
 
     Returns:
         The instrument, ``(G,) → (B,)``.
@@ -250,7 +260,14 @@ def landsat_instrument(
             "with at least two points."
         )
     srf = landsat_srf(satellite, bands=bands, wavelengths_hr_nm=1e7 / nu[::-1])
-    return BandInstrument.from_srf(srf, nu, shift_cm=shift_cm, per_um=per_um)
+    return BandInstrument.from_srf(
+        srf,
+        nu,
+        shift_cm=shift_cm,
+        per_um=per_um,
+        compact=compact,
+        threshold=threshold,
+    )
 
 
 def landsat_noise(

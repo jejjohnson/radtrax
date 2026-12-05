@@ -255,6 +255,8 @@ def ecostress_instrument(
     bands: Sequence[str] | None = None,
     shift_cm: float = 0.0,
     per_um: bool = True,
+    compact: bool | None = None,
+    threshold: float = 1e-6,
 ) -> BandInstrument:
     """ECOSTRESS bands as a :class:`~radtrax.instrument.BandInstrument`.
 
@@ -282,6 +284,12 @@ def ecostress_instrument(
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
         per_um: Band radiance per µm from radiance per cm⁻¹; ``False``
             gives the band average in the input's units.
+        compact: Whether to keep only radiomax's compact response, as
+            :meth:`BandInstrument.from_srf
+            <radtrax.instrument.BandInstrument.from_srf>` takes it: ``None``
+            when it stores under half the dense entries; a ``per_um`` instrument (the default) stays dense.
+        threshold: ``τ``, the share of each band's peak below which a weight
+            is dropped from the compact form; 0 keeps every nonzero.
 
     Returns:
         The instrument, ``(G,) → (B,)``.
@@ -310,7 +318,14 @@ def ecostress_instrument(
             "with at least two points."
         )
     srf = ecostress_srf(bands=bands, wavelengths_hr_nm=1e7 / nu[::-1])
-    return BandInstrument.from_srf(srf, nu, shift_cm=shift_cm, per_um=per_um)
+    return BandInstrument.from_srf(
+        srf,
+        nu,
+        shift_cm=shift_cm,
+        per_um=per_um,
+        compact=compact,
+        threshold=threshold,
+    )
 
 
 def ecostress_noise(
