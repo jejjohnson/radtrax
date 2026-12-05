@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/jejjohnson/radtrax/compare/v0.2.1...v0.2.2) (2026-12-05)
+
+
+### Features
+
+* **instrument:** keep radiomax's compact response on fine spectral grids ([#345](https://github.com/jejjohnson/radtrax/issues/345)) ([fb037a7](https://github.com/jejjohnson/radtrax/commit/fb037a7d38df165f7e55384e31b86e53ead1ae75)), closes [#343](https://github.com/jejjohnson/radtrax/issues/343)
+
 ## [0.2.1](https://github.com/jejjohnson/radtrax/compare/v0.2.0...v0.2.1) (2026-11-26)
 
 
