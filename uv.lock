@@ -664,8 +664,8 @@ wheels = [
 
 [[package]]
 name = "functax"
-version = "0.0.6"
-source = { git = "https://github.com/jejjohnson/functax?tag=v0.0.6#7fdcd2729fe8d6a62de0ab2330ae6ae2da133ea2" }
+version = "0.0.16"
+source = { git = "https://github.com/jejjohnson/functax?tag=v0.0.16#eb05ca85ebd4cbbb1a7c375a0fd42b30ad1f97f0" }
 dependencies = [
     { name = "numpy" },
 ]
@@ -713,8 +713,8 @@ wheels = [
 
 [[package]]
 name = "geophysix"
-version = "0.0.10"
-source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.10#3f3fd0774e40d2582df936d5f6cb2686cfa458af" }
+version = "0.0.12"
+source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12#fd978d0b1c163fe0af0cac6cad4f3ae6cb8cbeda" }
 dependencies = [
     { name = "numpy" },
     { name = "pipekit-array", extra = ["compat", "numpy"] },
@@ -739,7 +739,7 @@ wheels = [
 [[package]]
 name = "geotoolz-array"
 version = "0.6.1"
-source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-array&rev=543ad577824dc28e2997c450e413cc7018c7f7cc#543ad577824dc28e2997c450e413cc7018c7f7cc" }
+source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-array&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2#754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" }
 dependencies = [
     { name = "affine" },
     { name = "functax" },
@@ -752,10 +752,11 @@ dependencies = [
 [[package]]
 name = "geotoolz-ops"
 version = "0.20.1"
-source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=543ad577824dc28e2997c450e413cc7018c7f7cc#543ad577824dc28e2997c450e413cc7018c7f7cc" }
+source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2#754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" }
 dependencies = [
     { name = "affine" },
     { name = "einx" },
+    { name = "functax" },
     { name = "geophysix" },
     { name = "geotoolz-array" },
     { name = "jaxtyping" },
@@ -2135,8 +2136,8 @@ wheels = [
 
 [[package]]
 name = "pipekit-array"
-version = "0.3.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.0#8213f3a766d41c1e8afd907e8134b82479a215d0" }
+version = "0.3.2"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
 dependencies = [
     { name = "pipekit-ops" },
 ]
@@ -2152,7 +2153,7 @@ numpy = [
 [[package]]
 name = "pipekit-ops"
 version = "0.4.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-array-v0.3.0#8213f3a766d41c1e8afd907e8134b82479a215d0" }
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
 
 [[package]]
 name = "platformdirs"
@@ -2545,8 +2546,8 @@ wheels = [
 
 [[package]]
 name = "radiomax"
-version = "0.0.13"
-source = { git = "https://github.com/jejjohnson/radiomax?tag=v0.0.13#eab84bda9abdd0920845a8a4709d9de3e103d869" }
+version = "0.0.16"
+source = { git = "https://github.com/jejjohnson/radiomax?tag=v0.0.16#355224f2650b5c824a2d03899eb3c4e58561afe6" }
 dependencies = [
     { name = "geophysix" },
     { name = "numpy" },
@@ -2624,11 +2625,11 @@ requires-dist = [
     { name = "argminax", git = "https://github.com/jejjohnson/argminax?rev=v0.0.4" },
     { name = "einx", specifier = ">=0.4" },
     { name = "equinox", specifier = ">=0.13" },
-    { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?tag=v0.0.6" },
+    { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?tag=v0.0.16" },
     { name = "gaussx", git = "https://github.com/jejjohnson/gaussx?rev=v0.6.12" },
-    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.10" },
+    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
     { name = "georeader-spaceml", marker = "extra == 'geo'", specifier = ">=2.4.1" },
-    { name = "geotoolz-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=543ad577824dc28e2997c450e413cc7018c7f7cc" },
+    { name = "geotoolz-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" },
     { name = "hitran-api", marker = "extra == 'hitran'" },
     { name = "jax", specifier = ">=0.10" },
     { name = "jaxlib", specifier = ">=0.10" },
@@ -2638,8 +2639,8 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "openpyxl", marker = "extra == 'geo'", specifier = ">=3.1" },
     { name = "optimistix", specifier = ">=0.1" },
-    { name = "pipekit-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-array-v0.3.0" },
-    { name = "radiomax", git = "https://github.com/jejjohnson/radiomax?tag=v0.0.13" },
+    { name = "pipekit-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1" },
+    { name = "radiomax", git = "https://github.com/jejjohnson/radiomax?tag=v0.0.16" },
     { name = "scikit-learn", specifier = ">=1.3" },
     { name = "scipy", specifier = ">=1.11" },
     { name = "tqdm", marker = "extra == 'geo'", specifier = ">=4" },
