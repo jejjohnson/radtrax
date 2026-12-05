@@ -51,6 +51,7 @@ Shapes: ``G`` wavenumbers, ``B`` bands.
 from __future__ import annotations
 
 import abc
+import typing
 
 import equinox as eqx
 import jax
@@ -200,6 +201,9 @@ class BandInstrument(Instrument):
         return len(self.band_names)
 
     @property
+    # Unchecked at run time: eqx.tree_at reads this property with a placeholder
+    # in place of the stored leaf.
+    @typing.no_type_check
     def response(self) -> Float[Array, "B G"]:
         """The response ``(B, G)``: the stored leaf, or built from ``compact``.
 

@@ -192,6 +192,11 @@ class RadianceObservationModel(eqx.Module):
 
         ``shift_cm`` is the instrument's spectral shift ``δ`` [cm⁻¹], 0 by
         default (the band integration of earlier revisions).
+
+        The instrument is dense (``compact=False``): its response is a
+        differentiable leaf of the model, as 3D-Var's gradient tests use it.
+        Pass a compact :class:`~radtrax.instrument.BandInstrument` to the
+        constructor to apply radiomax's compact response instead.
         """
         if var not in lut:
             raise MissingKeyError(
@@ -214,7 +219,9 @@ class RadianceObservationModel(eqx.Module):
         a = sigma_np * N_total * path_length_cm * amf
         return cls(
             absorption_coeff_hr=jnp.asarray(a),
-            instrument=BandInstrument.from_srf(srf, nu_hr, shift_cm=shift_cm),
+            instrument=BandInstrument.from_srf(
+                srf, nu_hr, shift_cm=shift_cm, compact=False
+            ),
             vmr_reference=vmr_reference,
             psf=psf,
             gsd=gsd,
