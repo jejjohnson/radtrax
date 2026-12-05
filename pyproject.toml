@@ -38,7 +38,9 @@ dependencies = [
     "jaxtyping>=0.3",
     "lineax>=0.1",
     "optimistix>=0.1",
-    "gaussx>=0.6.12",
+    "gaussx-sketch>=0.10.0",
+    "gaussx-linalg>=0.10.0",
+    "gaussx-infer>=0.10.0",
     # the curvature and retrieval diagnostics (argminax.curvature, argminax.diagnose).
     "argminax>=0.0.4",
     # Legendre polynomials for the spectral albedo (functax.basis.polynomial).
@@ -82,7 +84,7 @@ bayes = []
 Repository = "https://github.com/jejjohnson/radtrax"
 Documentation = "https://jejjohnson.github.io/radtrax"
 
-# gaussx, argminax, geotoolz-ops, radiomax and pipekit-ops are not on PyPI yet: resolve
+# gaussx-sketch, gaussx-linalg, gaussx-infer, argminax, geotoolz-ops, radiomax and pipekit-ops are not on PyPI yet: resolve
 # them from git, as plumax does. geotoolz-ops and geotoolz-array (geoops on the
 # GeoArray carrier) are pinned to one geotoolz commit on main, 77168bd, until
 # geotoolz tags them. uv applies geotoolz's own [tool.uv.sources] to them, so
@@ -98,7 +100,10 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 # requirements above, so radtrax installs with uv until all are on PyPI (#25).
 [tool.uv.sources]
 argminax = { git = "https://github.com/jejjohnson/argminax", rev = "v0.0.4" }
-gaussx = { git = "https://github.com/jejjohnson/gaussx", rev = "v0.6.12" }
+# All three gaussx packages come from one tag, gaussx-v0.10.0.
+gaussx-sketch = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-sketch" }
+gaussx-linalg = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-linalg" }
+gaussx-infer = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-infer" }
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
 geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-ops" }
 geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-array" }
