@@ -166,6 +166,16 @@ def test_instrument_bands_and_shift() -> None:
     assert float(instrument.shift_cm) == 0.25
 
 
+def test_instrument_passes_compact_and_threshold_to_from_srf() -> None:
+    dense = landsat_instrument("L8", NU, compact=False)
+    exact = landsat_instrument("L8", NU, compact=True, threshold=0.0)
+    assert dense.compact is None and exact.compact is not None
+    spectrum = jnp.asarray(1.0 + 0.3 * np.sin(NU / 23.0))
+    np.testing.assert_allclose(exact(spectrum), dense(spectrum), rtol=1e-12)
+    with pytest.raises(ValueError, match="per_um"):
+        landsat_instrument("L8", NU, per_um=True, compact=True)
+
+
 def test_instrument_rejects_a_descending_grid() -> None:
     with pytest.raises(ValueError, match="strictly increasing"):
         landsat_instrument("L8", NU[::-1])

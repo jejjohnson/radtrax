@@ -58,6 +58,8 @@ def sentinel2_instrument(
     *,
     bands: Sequence[str] = ("B11", "B12"),
     shift_cm: float = 0.0,
+    compact: bool | None = None,
+    threshold: float = 1e-6,
 ) -> BandInstrument:
     """Sentinel-2 bands as a :class:`~radtrax.instrument.BandInstrument`.
 
@@ -71,9 +73,11 @@ def sentinel2_instrument(
     $$
 
     with ``f`` the SRF's row-normalised matrix, columns reversed. At zero
-    shift it is :meth:`SpectralResponseFunction.apply
+    shift a dense instrument is :meth:`SpectralResponseFunction.apply
     <radtrax.instrument.SpectralResponseFunction.apply>` of the same SRF on
-    the spectrum in ascending wavelength.
+    the spectrum in ascending wavelength; a compact one (the default when it
+    pays) drops each band's weights below ``threshold`` of its peak, a share
+    ``ε`` of its response, and is within ``ε (max L − min L)`` of it.
 
     Args:
         satellite: ``"S2A"``, ``"S2B"`` or ``"S2C"``.
@@ -81,6 +85,12 @@ def sentinel2_instrument(
             ``(G,)``; it should cover each band's response.
         bands: Band names, in order.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
+        compact: Whether to keep only radiomax's compact response, as
+            :meth:`BandInstrument.from_srf
+            <radtrax.instrument.BandInstrument.from_srf>` takes it: ``None``
+            when it stores under half the dense entries.
+        threshold: ``τ``, the share of each band's peak below which a weight
+            is dropped from the compact form; 0 keeps every nonzero.
 
     Returns:
         The instrument, ``(G,) → (B,)``.
@@ -110,7 +120,9 @@ def sentinel2_instrument(
             "with at least two points."
         )
     srf = sentinel2_srf(satellite, wavelengths_hr_nm=1e7 / nu[::-1], bands=bands)
-    return BandInstrument.from_srf(srf, nu, shift_cm=shift_cm)
+    return BandInstrument.from_srf(
+        srf, nu, shift_cm=shift_cm, compact=compact, threshold=threshold
+    )
 
 
 def sentinel2_geometry(image: Any, band: str = "B12") -> ViewingGeometry:

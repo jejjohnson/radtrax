@@ -61,6 +61,8 @@ def emit_instrument(
     *,
     bands: Sequence[int] | None = None,
     shift_cm: float = 0.0,
+    compact: bool | None = None,
+    threshold: float = 1e-6,
 ) -> BandInstrument:
     """EMIT bands as a :class:`~radtrax.instrument.BandInstrument` on a wavenumber grid.
 
@@ -92,6 +94,12 @@ def emit_instrument(
         bands: Indices into ``image.wavelengths`` to keep, in order; all
             bands when ``None``.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
+        compact: Whether to keep only radiomax's compact response, as
+            :meth:`BandInstrument.from_srf
+            <radtrax.instrument.BandInstrument.from_srf>` takes it: ``None``
+            when it stores under half the dense entries.
+        threshold: ``τ``, the share of each band's peak below which a weight
+            is dropped from the compact form; 0 keeps every nonzero.
 
     Returns:
         The instrument, ``(G,) → (B,)``. Band ``i`` of ``image.wavelengths``
@@ -174,7 +182,9 @@ def emit_instrument(
         band_names=tuple(f"B{i}" for i in kept),
         srf_type="gaussian",
     )
-    return BandInstrument.from_srf(srf, nu, shift_cm=shift_cm)
+    return BandInstrument.from_srf(
+        srf, nu, shift_cm=shift_cm, compact=compact, threshold=threshold
+    )
 
 
 def emit_geometry(image: Any) -> ViewingGeometry:

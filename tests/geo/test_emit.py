@@ -92,7 +92,7 @@ def test_rows_sum_to_one_and_centroids_match_the_wavelengths() -> None:
 def test_instrument_is_the_gaussian_srf_band_integration() -> None:
     image = FakeEMIT()
     bands = [20, 60, 100]
-    instrument = emit_instrument(image, NU, bands=bands)
+    instrument = emit_instrument(image, NU, bands=bands, threshold=0.0)
     srf = SpectralResponseFunction(
         wavelengths_hr_nm=1e7 / NU[::-1],
         band_centers_nm=image.wavelengths[bands],
@@ -107,6 +107,18 @@ def test_instrument_is_the_gaussian_srf_band_integration() -> None:
         rtol=1e-10,
     )
     assert instrument.band_names == ("B20", "B60", "B100")
+
+
+def test_instrument_passes_compact_and_threshold_to_from_srf() -> None:
+    image = FakeEMIT()
+    bands = list(range(20, 120))
+    compact = emit_instrument(image, NU, bands=bands)
+    exact = emit_instrument(image, NU, bands=bands, threshold=0.0, compact=True)
+    dense = emit_instrument(image, NU, bands=bands, compact=False)
+    assert compact.compact is not None and dense.compact is None
+    spectrum = jnp.asarray(1.0 + 0.3 * np.sin(NU / 23.0))
+    np.testing.assert_allclose(exact(spectrum), dense(spectrum), rtol=1e-12)
+    np.testing.assert_allclose(compact(spectrum), dense(spectrum), rtol=1e-6)
 
 
 def test_bands_off_the_grid_are_dropped_with_a_warning_naming_them() -> None:
