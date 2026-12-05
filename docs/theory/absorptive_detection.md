@@ -344,7 +344,7 @@ Each rate is over 200 000 background pixels, so the smallest is 120–140 false 
 The Tμ matched filter is one call; the GLRT is a handful of lines on the same operators. The snippet below ran against radtrax `main` (with `Float`, `Array` from jaxtyping and `lx` for lineax). The symmetry $\gmat{\Sigma}_y^{-1} = \gmat{\Sigma}_y^{-\top}$ is what lets one solve, $\gmat{\Sigma}_y^{-1} (\mat{T}\vect{y})$, serve all three quadratic forms.
 
 ```{code-block} python
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 
@@ -380,7 +380,7 @@ def glrt_image(
     ty = t * cube                                            # (H, W, B)
     # today (gaussx)
     # s = Σ_y⁻¹ (Ty), one structured solve per pixel
-    s_ty = jax.vmap(jax.vmap(lambda v: gx.solve(cov_op, v)))(ty)   # (H, W, B)
+    s_ty = jax.vmap(jax.vmap(lambda v: gaussx_linalg.solve(cov_op, v)))(ty)   # (H, W, B)
     # Q = (Ty)ᵀ Σ_y⁻¹ (y − μ_y)
     q = jnp.einsum("hwb,hwb->hw", s_ty, r)                   # (H, W, B) → (H, W)
     # E_GN = (Ty)ᵀ Σ_y⁻¹ (Ty)
@@ -396,7 +396,7 @@ def glrt_image(
     return d_glrt, alpha_hat
 ```
 
-`apply_image` is {eq}`eq-ad-amf` (Step 8); `glrt_image` is {eq}`eq-ad-taylor`, {eq}`eq-ad-alpha-hat` and {eq}`eq-ad-glrt` (Steps 5 and 7). The double `vmap` solves per pixel, which keeps the sketch agnostic to the structure of $\gmat{\Sigma}_y$ through `gx.solve`. For a dense or low-rank $\gmat{\Sigma}_y$ it is cheaper to factorise once and solve the whole cube as one block of right-hand sides, which is what a library version would do.
+`apply_image` is {eq}`eq-ad-amf` (Step 8); `glrt_image` is {eq}`eq-ad-taylor`, {eq}`eq-ad-alpha-hat` and {eq}`eq-ad-glrt` (Steps 5 and 7). The double `vmap` solves per pixel, which keeps the sketch agnostic to the structure of $\gmat{\Sigma}_y$ through `gaussx_linalg.solve`. For a dense or low-rank $\gmat{\Sigma}_y$ it is cheaper to factorise once and solve the whole cube as one block of right-hand sides, which is what a library version would do.
 
 ## When the assumptions break
 

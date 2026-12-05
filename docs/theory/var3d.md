@@ -85,7 +85,7 @@ $$ (eq-normal)
 
 The matrix on the left is the Hessian of {eq}`eq-J-incremental`, which is the posterior precision, $\gmat{\Lambda}_{x \mid y} = \nabla^2_{\vect{x}} \mathcal{J} = \gmat{\Sigma}_x^{-1} + \mat{H}^\top \gmat{\Sigma}_\varepsilon^{-1} \mat{H}$ (the prior precision plus the information the observations add). Its inverse $\gmat{\Lambda}_{x \mid y}^{-1}$ is the textbook posterior covariance for the linear-Gaussian case.
 
-> **In code.** Equation {eq}`eq-J` is built by [`build_cost_x`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/cost.py). The prior term is `gaussx.quadratic_form(background_op, δx_flat)`, one structurally dispatched solve, so any structured $\gmat{\Sigma}_x$ from [background.py](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/background.py) (diagonal, Kronecker, low-rank) is plugged in without being materialised. The observation term differentiates through the JAX `forward_fn` by reverse-mode AD, so we never write $\mat{H}^\top$ by hand.
+> **In code.** Equation {eq}`eq-J` is built by [`build_cost_x`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/cost.py). The prior term is `gaussx_linalg.quadratic_form(background_op, δx_flat)`, one structurally dispatched solve, so any structured $\gmat{\Sigma}_x$ from [background.py](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/background.py) (diagonal, Kronecker, low-rank) is plugged in without being materialised. The observation term differentiates through the JAX `forward_fn` by reverse-mode AD, so we never write $\mat{H}^\top$ by hand.
 
 ## 2. Why preconditioning matters
 
@@ -111,7 +111,7 @@ $$ (eq-hess-whitened)
 
 This is the identity plus a positive-semidefinite term of rank at most $M$, so every eigenvalue is at least one and at most $M$ of them differ from one. So the badly conditioned prior has dropped out entirely: what is left is set by how informative the observations are (the largest eigenvalue is one plus the largest whitened signal-to-noise ratio squared), and in exact arithmetic conjugate gradients on this Hessian finishes in at most $M + 1$ iterations. In practice this is the biggest lever we have in variational DA, and L-BFGS benefits from it the same way.
 
-> **In code.** Equation {eq}`eq-J-whitened` is built by [`build_cost_xi`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/cost.py); the operator $\mat{L}_x$ is constructed by [`WhiteningTransform.from_background`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/control.py), which calls `gaussx.cholesky(background)`. gaussx returns a *structured* operator (a Cholesky of a `Kronecker` is itself a Kronecker of Cholesky factors), so all the matvecs and inverse solves that follow stay in the cheap regime.
+> **In code.** Equation {eq}`eq-J-whitened` is built by [`build_cost_xi`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/cost.py); the operator $\mat{L}_x$ is constructed by [`WhiteningTransform.from_background`](https://github.com/jejjohnson/radtrax/blob/main/src/radtrax/retrieval/var3d/control.py), which calls `gaussx_linalg.cholesky(background)`. gaussx returns a *structured* operator (a Cholesky of a `Kronecker` is itself a Kronecker of Cholesky factors), so all the matvecs and inverse solves that follow stay in the cheap regime.
 
 ## 3. Primal vs dual: PSAS
 
@@ -192,10 +192,10 @@ When the forward map is itself an iterative procedure (e.g. a chemistry solver i
 
 | Math object | Library call |
 |---|---|
-| $\gmat{\Sigma}_x$ (Kronecker, low-rank, diagonal) | `gaussx.Kronecker`, `gaussx.LowRankUpdate`, `lineax.DiagonalLinearOperator` |
-| $\delta\vect{x}^\top \gmat{\Sigma}_x^{-1} \delta\vect{x}$ | `gaussx.quadratic_form(background_op, δx)` (structured dispatch) |
-| $\gmat{\Sigma}_x^{-1} \delta\vect{x}$ | `gaussx.solve(background_op, δx)` (structured dispatch) |
-| $\mat{L}_x$ such that $\gmat{\Sigma}_x = \mat{L}_x \mat{L}_x^\top$ | `gaussx.cholesky(background)` |
+| $\gmat{\Sigma}_x$ (Kronecker, low-rank, diagonal) | `gaussx_linalg.Kronecker`, `gaussx_linalg.LowRankUpdate`, `lineax.DiagonalLinearOperator` |
+| $\delta\vect{x}^\top \gmat{\Sigma}_x^{-1} \delta\vect{x}$ | `gaussx_linalg.quadratic_form(background_op, δx)` (structured dispatch) |
+| $\gmat{\Sigma}_x^{-1} \delta\vect{x}$ | `gaussx_linalg.solve(background_op, δx)` (structured dispatch) |
+| $\mat{L}_x$ such that $\gmat{\Sigma}_x = \mat{L}_x \mat{L}_x^\top$ | `gaussx_linalg.cholesky(background)` |
 | $h$ (forward operator, JAX) | `RadianceObservationModel.forward(...)`, `make_forward(...)` |
 | $\mat{H} \vect{v}$ (tangent-linear) | `jax.jvp(forward_fn, (x,), (v,))` |
 | $\mat{H}^\top \vect{u}$ (adjoint) | `jax.vjp(forward_fn, x)[1](u)`, no manual adjoint |

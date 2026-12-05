@@ -84,7 +84,7 @@ def test_score_is_differentiable_through_a_cluster_mean() -> None:
 
 
 def test_score_is_differentiable_through_a_cluster_covariance() -> None:
-    """The derivative through gx.solve's backward pass, in O(1) units.
+    """The derivative through gaussx_linalg.solve's backward pass, in O(1) units.
 
     The score is linear in the mean, so the mean test above is exact for any
     step; the covariance enters through Σ⁻¹t and is the real check. Its

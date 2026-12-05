@@ -14,8 +14,8 @@ low-rank      ``B = λI + U diag(d) Uᵀ``  (Woodbury via gaussx)        ``O(N �
 
 All three return a :class:`lineax.AbstractLinearOperator` (via gaussx) so the
 preconditioning transform :class:`~radtrax.retrieval.var3d.control.WhiteningTransform`
-and the cost gradient can both call :func:`gaussx.solve` and
-:func:`gaussx.cholesky` uniformly without caring about structure.
+and the cost gradient can both call :func:`gaussx_linalg.solve` and
+:func:`gaussx_linalg.cholesky` uniformly without caring about structure.
 
 The Kronecker constructor uses an exponential (AR(1)-style) correlation
 ``[exp(-|i-j|/L)]`` along each axis — simple, positive-definite by
@@ -29,7 +29,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import gaussx as gx
+import gaussx_linalg
+import gaussx_sketch
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -70,7 +71,7 @@ def build_diagonal_background(
     Returns
     -------
     LinearOperator
-        ``B`` as a diagonal operator. ``gaussx.solve(B, r)`` is then a
+        ``B`` as a diagonal operator. ``gaussx_linalg.solve(B, r)`` is then a
         per-element division.
     """
     var = np.asarray(variance, dtype=float).ravel()
@@ -105,7 +106,7 @@ def build_kronecker_background(
     length_scale_y: float,
     length_scale_x: float,
 ) -> LinearOperator:
-    """Build ``B = σ² · (ρ_y ⊗ ρ_x)`` using :class:`gaussx.Kronecker`.
+    """Build ``B = σ² · (ρ_y ⊗ ρ_x)`` using :class:`gaussx_linalg.Kronecker`.
 
     The Kronecker structure makes ``B⁻¹`` an ``O(ny³ + nx³)`` operation rather
     than ``O((ny·nx)³)``, which is the difference between feasible and not for
@@ -130,7 +131,7 @@ def build_kronecker_background(
         jnp.asarray(sigma * Kx),
         tags=frozenset({lx.symmetric_tag, lx.positive_semidefinite_tag}),
     )
-    return gx.Kronecker(op_y, op_x)
+    return gaussx_linalg.Kronecker(op_y, op_x)
 
 
 # ── low-rank update (scene-estimated background) ─────────────────────────────
@@ -157,13 +158,13 @@ def build_lowrank_background(
         Diagonal floor ``λ`` so the resulting operator is strictly PD even
         when ``samples`` is rank-deficient. Must be > 0.
     random_state : int
-        Seed for :func:`gaussx.randomized_svd`, used when
+        Seed for :func:`gaussx_sketch.randomized_svd`, used when
         ``rank < 0.5 * min(n_samples, n_state)`` (otherwise a full SVD runs).
 
     Returns
     -------
     LinearOperator
-        ``gaussx.LowRankUpdate`` tagged symmetric + PSD; ``gaussx.solve(B, r)``
+        ``gaussx_linalg.LowRankUpdate`` tagged symmetric + PSD; ``gaussx_linalg.solve(B, r)``
         uses Woodbury internally.
     """
     if samples.ndim != 2:
@@ -181,7 +182,7 @@ def build_lowrank_background(
     if rank < 0.5 * min(n_samples, n_state):
         # Few components wanted: randomized range finder, O(rank) passes over
         # the samples instead of a full O(N·n·min(N,n)) SVD.
-        _, S_k, V_k = gx.randomized_svd(
+        _, S_k, V_k = gaussx_sketch.randomized_svd(
             lx.MatrixLinearOperator(jnp.asarray(centred)),
             rank,
             n_power_iter=5,
@@ -196,7 +197,7 @@ def build_lowrank_background(
     base = lx.DiagonalLinearOperator(
         jnp.asarray(regularization * np.ones(n_state, dtype=float))
     )
-    return gx.LowRankUpdate(
+    return gaussx_linalg.LowRankUpdate(
         base,
         U,
         d,

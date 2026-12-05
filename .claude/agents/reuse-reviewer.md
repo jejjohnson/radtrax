@@ -29,12 +29,12 @@ in `AGENTS.md`.
      `float(`, the error-message text).
 3. Also flag, wherever they appear in the diff:
    - a dense inverse, a hand-written Woodbury identity or Cholesky solve on a
-     covariance → `gaussx` operators and `gx.solve`;
+     covariance → `gaussx` operators and `gaussx_linalg.solve`;
    - a Gauss–Newton, Levenberg–Marquardt or fixed-point loop →
      `optimistix` (`GaussNewton`, `LevenbergMarquardt`,
      `FixedPointIteration`), L-BFGS → `optax.lbfgs`;
    - a tridiagonal or block-tridiagonal solve → `lineax`,
-     `gaussx.BlockTriDiag`;
+     `gaussx_linalg.BlockTriDiag`;
    - a hand-written Jacobian or adjoint → `jax.jacrev` / `jax.jacfwd`;
    - a matched filter, background covariance estimator, SRF band
      integration or air-mass factor → the one implementation in radtrax

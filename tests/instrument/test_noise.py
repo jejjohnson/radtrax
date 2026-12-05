@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import equinox as eqx
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -37,11 +37,13 @@ def test_covariance_is_a_positive_diagonal_operator(
     assert lx.is_diagonal(cov)
     assert lx.is_positive_semidefinite(cov)
     assert lx.is_symmetric(cov)
-    np.testing.assert_allclose(gx.diag(cov), variance, rtol=1e-15)
-    assert bool(jnp.all(gx.diag(cov) > 0))
-    # gx.solve dispatches on the diagonal: S⁻¹ v is v / σ².
-    np.testing.assert_allclose(gx.solve(cov, Y), Y / variance, rtol=1e-14)
-    np.testing.assert_allclose(gx.logdet(cov), jnp.log(variance).sum(), rtol=1e-14)
+    np.testing.assert_allclose(gaussx_linalg.diag(cov), variance, rtol=1e-15)
+    assert bool(jnp.all(gaussx_linalg.diag(cov) > 0))
+    # gaussx_linalg.solve dispatches on the diagonal: S⁻¹ v is v / σ².
+    np.testing.assert_allclose(gaussx_linalg.solve(cov, Y), Y / variance, rtol=1e-14)
+    np.testing.assert_allclose(
+        gaussx_linalg.logdet(cov), jnp.log(variance).sum(), rtol=1e-14
+    )
     # The positive-definite tag is what lets lineax's CG take it.
     cg = lx.linear_solve(cov, Y, lx.CG(rtol=1e-12, atol=1e-12)).value
     np.testing.assert_allclose(cg, Y / variance, rtol=1e-10)
@@ -52,7 +54,7 @@ def test_covariance_is_a_positive_diagonal_operator(
 )
 def test_log_prob_is_the_gaussian_log_density(noise: NoiseModel) -> None:
     y_obs = Y + jnp.array([0.01, -0.02, 0.03])
-    sigma = jnp.sqrt(gx.diag(noise.covariance(Y)))
+    sigma = jnp.sqrt(gaussx_linalg.diag(noise.covariance(Y)))
     expected = norm.logpdf(
         np.asarray(y_obs), loc=np.asarray(Y), scale=np.asarray(sigma)
     ).sum()
@@ -68,7 +70,7 @@ def test_snr_log_prob_gradient_keeps_the_log_determinant() -> None:
 
 def test_snr_noise_keeps_the_floor_where_the_signal_vanishes() -> None:
     cov = SNRNoise(SNR, FLOOR).covariance(jnp.zeros(3))
-    np.testing.assert_allclose(gx.diag(cov), FLOOR**2, rtol=1e-15)
+    np.testing.assert_allclose(gaussx_linalg.diag(cov), FLOOR**2, rtol=1e-15)
 
 
 @pytest.mark.parametrize(
@@ -78,7 +80,7 @@ def test_sample_variance_matches_the_covariance(noise: NoiseModel) -> None:
     n = 20_000
     keys = jax.random.split(jax.random.key(0), n)
     draws = jax.vmap(lambda k: noise.sample(k, Y))(keys)
-    variance = gx.diag(noise.covariance(Y))
+    variance = gaussx_linalg.diag(noise.covariance(Y))
     # The sample mean has standard error σ / √n; allow 5 of the largest.
     np.testing.assert_allclose(
         draws.mean(axis=0), 0.0, atol=5 * float(jnp.sqrt(variance.max() / n))
@@ -98,15 +100,15 @@ def test_sample_is_seeded_by_the_callers_key() -> None:
 
 def test_snr_covariance_gradient_in_the_signal() -> None:
     noise = SNRNoise(SNR, FLOOR)
-    assert_gradients_match(lambda y: gx.diag(noise.covariance(y)), Y)
+    assert_gradients_match(lambda y: gaussx_linalg.diag(noise.covariance(y)), Y)
 
 
 def test_noise_models_jit_and_vmap_over_pixels() -> None:
     noise = SNRNoise(SNR, FLOOR)
     pixels = jnp.stack([Y, 2 * Y])
-    variance = eqx.filter_jit(eqx.filter_vmap(lambda y: gx.diag(noise.covariance(y))))(
-        pixels
-    )
+    variance = eqx.filter_jit(
+        eqx.filter_vmap(lambda y: gaussx_linalg.diag(noise.covariance(y)))
+    )(pixels)
     np.testing.assert_allclose(variance[1], (2 * Y / SNR) ** 2 + FLOOR**2, rtol=1e-15)
 
 

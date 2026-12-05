@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -83,7 +83,7 @@ def test_snr_and_threshold_are_unchanged() -> None:
     ]
     for operator in operators:
         # The pre-#312 bodies of matched_filter_snr and detection_threshold.
-        energy = jnp.dot(target, gx.solve(operator, target))
+        energy = jnp.dot(target, gaussx_linalg.solve(operator, target))
         np.testing.assert_allclose(
             matched_filter_snr(3.0, operator, target),
             3.0 * jnp.sqrt(energy),

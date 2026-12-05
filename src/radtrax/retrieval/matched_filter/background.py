@@ -6,14 +6,14 @@ scikit-learn's mature estimators (which have careful numerics, shrinkage,
 robust variants, etc.) without any JAX/autodiff constraints. The outputs
 are wrapped as :mod:`lineax` / :mod:`gaussx` linear operators so that
 :func:`radtrax.retrieval.matched_filter.core.apply_image` can use the same
-``gaussx.solve`` dispatch path for all covariance flavours:
+``gaussx_linalg.solve`` dispatch path for all covariance flavours:
 
 ============================== ====================================================
 Estimator                      Operator returned
 ============================== ====================================================
 ``estimate_cov_empirical``     :class:`lineax.MatrixLinearOperator` (dense)
 ``estimate_cov_shrunk``        :class:`lineax.MatrixLinearOperator` (dense, shrunk)
-``estimate_cov_lowrank``       :class:`gaussx.LowRankUpdate` (``λI + UDUᵀ``)
+``estimate_cov_lowrank``       :class:`gaussx_linalg.LowRankUpdate` (``λI + UDUᵀ``)
 ============================== ====================================================
 
 The low-rank path uses scikit-learn's randomised :class:`TruncatedSVD`, which
@@ -27,7 +27,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-import gaussx as gx
+import gaussx_linalg
+import gaussx_sketch
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -308,10 +309,10 @@ def estimate_cov_lowrank(
 ) -> LinearOperator:
     """Low-rank + Tikhonov covariance: ``Σ = λI + V D Vᵀ``.
 
-    Uses :func:`gaussx.randomized_svd` (Halko–Martinsson–Tropp, JAX, 5 power
+    Uses :func:`gaussx_sketch.randomized_svd` (Halko–Martinsson–Tropp, JAX, 5 power
     iterations) to find the top ``rank`` spectral directions of
-    the sample covariance. Returned as a :class:`gaussx.LowRankUpdate` so that
-    :func:`gaussx.solve` routes through the Woodbury identity — the MF
+    the sample covariance. Returned as a :class:`gaussx_linalg.LowRankUpdate` so that
+    :func:`gaussx_linalg.solve` routes through the Woodbury identity — the MF
     precompute cost is ``O(n_bands · rank + rank³)`` instead of
     ``O(n_bands³)``.
 
@@ -369,7 +370,7 @@ def estimate_cov_lowrank(
     # λ I + U diag(d) Uᵀ via the gaussx SVD constructor (auto-inferred
     # symmetric/PSD tags, orthonormal-factor solve path).
     U = jnp.asarray(V)  # (n_bands, n_kept) — spectral directions as columns
-    return gx.svd_low_rank_plus_diag(diag, U, jnp.asarray(d), U)
+    return gaussx_linalg.svd_low_rank_plus_diag(diag, U, jnp.asarray(d), U)
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -396,7 +397,7 @@ def _lowrank_factors(
     ``V`` is ``(n_bands, rank)`` (right singular vectors as columns) and
     ``d = s² / n_samples`` the MLE covariance eigenvalues.
     """
-    _, sv, Vt = gx.randomized_svd(
+    _, sv, Vt = gaussx_sketch.randomized_svd(
         lx.MatrixLinearOperator(Xc),
         rank,
         oversample=n_oversamples,

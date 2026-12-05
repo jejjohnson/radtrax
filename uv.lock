@@ -39,11 +39,14 @@ wheels = [
 
 [[package]]
 name = "argminax"
-version = "0.0.4"
-source = { git = "https://github.com/jejjohnson/argminax?rev=v0.0.4#5992322c0c8ed06744254e7d331a83549fb69b21" }
+version = "0.1.1"
+source = { git = "https://github.com/jejjohnson/argminax?tag=v0.1.1#69d0db17d16ca8e4b00330dfa9bcacd6e5e081be" }
 dependencies = [
+    { name = "einx" },
     { name = "equinox" },
-    { name = "gaussx" },
+    { name = "gaussx-infer" },
+    { name = "gaussx-linalg" },
+    { name = "gaussx-sketch" },
     { name = "jax" },
     { name = "jaxlib" },
     { name = "jaxtyping" },
@@ -680,9 +683,43 @@ jax = [
 ]
 
 [[package]]
-name = "gaussx"
-version = "0.6.12"
-source = { git = "https://github.com/jejjohnson/gaussx?rev=v0.6.12#1adbf077f6fdf8b19a3f8484c9dc8781b515ee1d" }
+name = "gaussx-infer"
+version = "0.10.0"
+source = { git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-infer&rev=gaussx-v0.10.0#fc1a57e4e11bf6a52cbf7f9ed86b2b6b12ac1b33" }
+dependencies = [
+    { name = "einx" },
+    { name = "equinox" },
+    { name = "gaussx-linalg" },
+    { name = "jax" },
+    { name = "jaxlib" },
+    { name = "jaxtyping" },
+    { name = "lineax" },
+    { name = "matfree" },
+    { name = "numpy" },
+    { name = "optimistix" },
+]
+
+[[package]]
+name = "gaussx-linalg"
+version = "0.10.0"
+source = { git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-linalg&rev=gaussx-v0.10.0#fc1a57e4e11bf6a52cbf7f9ed86b2b6b12ac1b33" }
+dependencies = [
+    { name = "einx" },
+    { name = "equinox" },
+    { name = "gaussx-sketch" },
+    { name = "jax" },
+    { name = "jaxlib" },
+    { name = "jaxtyping" },
+    { name = "lineax" },
+    { name = "matfree" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+
+[[package]]
+name = "gaussx-sketch"
+version = "0.10.0"
+source = { git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-sketch&rev=gaussx-v0.10.0#fc1a57e4e11bf6a52cbf7f9ed86b2b6b12ac1b33" }
 dependencies = [
     { name = "einx" },
     { name = "equinox" },
@@ -690,8 +727,6 @@ dependencies = [
     { name = "jaxlib" },
     { name = "jaxtyping" },
     { name = "lineax" },
-    { name = "matfree" },
-    { name = "optimistix" },
 ]
 
 [[package]]
@@ -2556,14 +2591,16 @@ dependencies = [
 
 [[package]]
 name = "radtrax"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "argminax" },
     { name = "einx" },
     { name = "equinox" },
     { name = "functax", extra = ["jax"] },
-    { name = "gaussx" },
+    { name = "gaussx-infer" },
+    { name = "gaussx-linalg" },
+    { name = "gaussx-sketch" },
     { name = "geophysix" },
     { name = "jax" },
     { name = "jaxlib" },
@@ -2622,11 +2659,13 @@ typecheck = [
 
 [package.metadata]
 requires-dist = [
-    { name = "argminax", git = "https://github.com/jejjohnson/argminax?rev=v0.0.4" },
+    { name = "argminax", git = "https://github.com/jejjohnson/argminax?tag=v0.1.1" },
     { name = "einx", specifier = ">=0.4" },
     { name = "equinox", specifier = ">=0.13" },
     { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?tag=v0.0.16" },
-    { name = "gaussx", git = "https://github.com/jejjohnson/gaussx?rev=v0.6.12" },
+    { name = "gaussx-infer", git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-infer&rev=gaussx-v0.10.0" },
+    { name = "gaussx-linalg", git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-linalg&rev=gaussx-v0.10.0" },
+    { name = "gaussx-sketch", git = "https://github.com/jejjohnson/gaussx?subdirectory=packages%2Fgaussx-sketch&rev=gaussx-v0.10.0" },
     { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
     { name = "georeader-spaceml", marker = "extra == 'geo'", specifier = ">=2.4.1" },
     { name = "geotoolz-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=77168bd604d033d74ff57423200eab00a04cb050" },

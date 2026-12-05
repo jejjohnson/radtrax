@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -39,7 +39,8 @@ def test_reference_mode_is_diagonal_noise_whatever_y() -> None:
     expected = DiagonalNoise(NETD * _slope(tirs, 300.0))
     for y in (jnp.array([0.05, 0.08]), jnp.array([1e-3, 2.0])):
         np.testing.assert_array_equal(
-            gx.diag(noise.covariance(y)), gx.diag(expected.covariance(y))
+            gaussx_linalg.diag(noise.covariance(y)),
+            gaussx_linalg.diag(expected.covariance(y)),
         )
         y_obs = y + 1e-3
         np.testing.assert_allclose(

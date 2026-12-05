@@ -99,10 +99,10 @@ def test_lowrank_covariance_recovers_structure(rng):
     cube = Xc.reshape(n, 1, B)
     cov_op = estimate_cov_lowrank(cube, rank=k, tikhonov=1e-3, random_state=0)
     # Woodbury solve against an arbitrary RHS must match the dense equivalent.
-    import gaussx as gx
+    import gaussx_linalg
 
     rhs = jnp.asarray(rng.standard_normal(B))
-    x_woodbury = np.asarray(gx.solve(cov_op, rhs))
+    x_woodbury = np.asarray(gaussx_linalg.solve(cov_op, rhs))
     dense_mat = np.asarray(cov_op.as_matrix())
     x_dense = np.linalg.solve(dense_mat, np.asarray(rhs))
     np.testing.assert_allclose(x_woodbury, x_dense, atol=1e-6)
@@ -153,7 +153,7 @@ def test_rank_deficient_scene_finite(rng):
     # so a rank-8 request yields near-zero eigen-directions. Without the
     # rank-deficiency guard the Woodbury capacitance diag(1/d) blows up to
     # inf/NaN; with it, the solve stays finite and matches the dense form.
-    import gaussx as gx
+    import gaussx_linalg
 
     B = 10
     basis = rng.standard_normal((2, B))
@@ -162,7 +162,7 @@ def test_rank_deficient_scene_finite(rng):
     cov_op = estimate_cov_lowrank(cube, rank=8, tikhonov=1e-4)
 
     rhs = jnp.asarray(rng.standard_normal(B))
-    x = np.asarray(gx.solve(cov_op, rhs))
+    x = np.asarray(gaussx_linalg.solve(cov_op, rhs))
     assert np.all(np.isfinite(x))
     dense = np.asarray(cov_op.as_matrix())
     np.testing.assert_allclose(x, np.linalg.solve(dense, np.asarray(rhs)), atol=1e-6)

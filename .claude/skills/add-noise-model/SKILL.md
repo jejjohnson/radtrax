@@ -13,7 +13,7 @@ Search `docs/api/capabilities.md`. A per-band σ is `DiagonalNoise`, a signal-to
 
 ## 2. Write the class
 
-The contract: `covariance(y)` returns `S_ε` at the band values `y` `(B,)` as a positive-definite `(B, B)` `lineax` operator. `sample(key, y)` and `log_prob(y_obs, y_model)` are inherited (`gx.sample_mvn` and `gx.gaussian_log_prob`), and `log_prob` keeps `log |S_ε|`, which depends on `y_model` for signal-dependent noise.
+The contract: `covariance(y)` returns `S_ε` at the band values `y` `(B,)` as a positive-definite `(B, B)` `lineax` operator. `sample(key, y)` and `log_prob(y_obs, y_model)` are inherited (`gaussx_infer.sample_mvn` and `gaussx_infer.gaussian_log_prob`), and `log_prob` keeps `log |S_ε|`, which depends on `y_model` for signal-dependent noise.
 
 - Subclass `NoiseModel` and implement `covariance(self, y: Float[ArrayLike, " B"]) -> lx.AbstractLinearOperator`. Parameters are ordinary fields, float64, `(B,)` or scalars, in the units of `y` (or dimensionless, say which).
 - Tag the operator so `lineax` and `gaussx` know it is positive definite: a bare `lx.DiagonalLinearOperator` could have negative entries, so `lx.CG` refuses it. Use `lx.TaggedLinearOperator(op, (lx.positive_semidefinite_tag, lx.symmetric_tag, lx.diagonal_tag))` as the private `_diagonal_covariance` in `noise.py` does.
@@ -26,7 +26,8 @@ The contract: `covariance(y)` returns `S_ε` at the band values `y` `(B,)` as a 
 A minimal noise model, run against the current code:
 
 ```python
-import gaussx as gx
+import gaussx_infer
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -56,7 +57,7 @@ class RelativeNoise(NoiseModel):
 
 noise = RelativeNoise(0.01, 1e-3)
 y = jnp.array([0.5, 2.0])
-print(gx.diag(noise.covariance(y)))  # [2.6e-05, 4.01e-04]
+print(gaussx_linalg.diag(noise.covariance(y)))  # [2.6e-05, 4.01e-04]
 print(noise.sample(jax.random.key(0), y), noise.log_prob(y, y))
 ```
 
@@ -68,7 +69,7 @@ A retrieval takes the model's `covariance(y_model)` as `S_ε`; `Instrument` outp
 
 In `tests/instrument/test_<name>.py` for a new module, or `tests/instrument/test_noise.py` for a small class, following `tests/instrument/test_noise.py` and `test_nedt_noise.py`.
 
-- The covariance is a positive diagonal operator (`test_covariance_is_a_positive_diagonal_operator`): `gx.diag` equals the closed-form variance.
+- The covariance is a positive diagonal operator (`test_covariance_is_a_positive_diagonal_operator`): `gaussx_linalg.diag` equals the closed-form variance.
 - `log_prob` equals the Gaussian log density against `scipy.stats` (`test_log_prob_is_the_gaussian_log_density`), including the `log |S_ε|` term for signal-dependent noise (`test_snr_log_prob_gradient_keeps_the_log_determinant`).
 - `sample` matches the covariance in variance with a bound from its own sampling distribution (a number of standard errors, with a comment saying where it comes from, per the AGENTS.md rule on random draws), and the same key gives the same draw (`test_sample_is_seeded_by_the_callers_key`).
 - The gradient check, for every public differentiable function: `from _gradcheck import assert_gradients_match`, of the covariance diagonal in the signal and in each parameter (`test_snr_covariance_gradient_in_the_signal`).

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import gaussx as gx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -41,7 +41,7 @@ def _precompute_filter(
     inside a jit-compiled pipeline should call
     :func:`validate_mf_inputs` explicitly before jitting.
     """
-    w = gx.solve(cov_op, target)
+    w = gaussx_linalg.solve(cov_op, target)
     target_norm_sq = jnp.dot(target, w)
     _check_target_energy(target, target_norm_sq)
     return w, target_norm_sq
