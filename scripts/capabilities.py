@@ -65,15 +65,27 @@ PACKAGE = _package_name()
 # Libraries the package builds on, as {distribution: [public modules]}, with a
 # one-paragraph blurb each, e.g. {"numpy": ["numpy"]}.
 UPSTREAM: dict[str, list[str]] = {
-    "gaussx": ["gaussx"],
+    "gaussx-sketch": ["gaussx_sketch"],
+    "gaussx-linalg": ["gaussx_linalg"],
+    "gaussx-infer": ["gaussx_infer"],
     "lineax": ["lineax"],
     "optimistix": ["optimistix"],
 }
 UPSTREAM_BLURB: dict[str, str] = {
-    "gaussx": (
-        "Structured Gaussian linear algebra for JAX: low-rank updates and "
-        "Woodbury solves, block-tridiagonal operators, structured Cholesky. "
-        "radtrax uses it for matched-filter and retrieval covariances."
+    "gaussx-sketch": (
+        "Random sketches and randomized factorisations for JAX. radtrax uses "
+        "its randomized SVD for low-rank matched-filter and retrieval "
+        "covariances."
+    ),
+    "gaussx-linalg": (
+        "Structured linear algebra for JAX: low-rank updates and Woodbury "
+        "solves, Kronecker and block-tridiagonal operators, structured "
+        "Cholesky. radtrax uses it for matched-filter and retrieval "
+        "covariances."
+    ),
+    "gaussx-infer": (
+        "Gaussian densities, sampling and likelihoods for JAX. radtrax uses "
+        "it for the log-density and the draws of its noise models."
     ),
     "lineax": (
         "Linear solves in JAX with implicit differentiation. radtrax uses it "

@@ -89,7 +89,7 @@ on a swath, under `jit` or in CI.
 | **Equinox** | modules for state (tables, SRFs, profiles, noise models) | Arrays are leaves, never `eqx.field(static=True)` (Equinox warns and hashing breaks under `filter_jit`); choose what is not differentiated with `eqx.partition` or `jax.lax.stop_gradient`. |
 | **jaxtyping** | shape annotations on every public array argument | Name dimensions once and reuse them (the vocabulary is under "Shapes" below); the test suite checks every shape at run time. |
 | **lineax**, **optimistix** | linear solves, fixed points, Gauss–Newton and Levenberg–Marquardt with `ImplicitAdjoint` | Use them rather than hand-written iterations; JAXopt is unmaintained. |
-| **gaussx** | structured covariances (`LowRankUpdate`, Woodbury), block-tridiagonal solves | A structured operator, never a dense inverse; `gaussx_linalg.solve` dispatches on structure. |
+| **gaussx-sketch**, **gaussx-linalg**, **gaussx-infer** | structured covariances (`LowRankUpdate`, Woodbury), block-tridiagonal solves | A structured operator, never a dense inverse; `gaussx_linalg.solve` dispatches on structure. |
 | **NumPy**, **xarray** | offline table building and I/O | Off the gradient path only; nothing differentiable is NumPy. |
 
 ## Reuse before you write

@@ -31,7 +31,7 @@ changes.
 ## Installation
 
 ```bash
-pip install radtrax            # JAX, Equinox, lineax, optimistix, gaussx
+pip install radtrax            # JAX, Equinox, lineax, optimistix, gaussx-sketch, gaussx-linalg, gaussx-infer
 pip install "radtrax[geo]"     # + geotoolz and georeader (GeoArray operators)
 pip install "radtrax[hitran]"  # + HAPI, to build cross-section tables
 ```
