@@ -84,7 +84,7 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 
 # gaussx, argminax, geotoolz-ops, radiomax and pipekit-ops are not on PyPI yet: resolve
 # them from git, as plumax does. geotoolz-ops and geotoolz-array (geoops on the
-# GeoArray carrier) are pinned to one geotoolz commit on main, 754f8b9, until
+# GeoArray carrier) are pinned to one geotoolz commit on main, 77168bd, until
 # geotoolz tags them. uv applies geotoolz's own [tool.uv.sources] to them, so
 # functax, geophysix, radiomax and pipekit sit at the tags that commit pins:
 # functax v0.0.16, geophysix v0.0.12, radiomax v0.0.16 (compact_response, #343)
@@ -100,8 +100,8 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 argminax = { git = "https://github.com/jejjohnson/argminax", rev = "v0.0.4" }
 gaussx = { git = "https://github.com/jejjohnson/gaussx", rev = "v0.6.12" }
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
-geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "754f8b909878f5c05f8ba64d0f1f26f1c620a9f2", subdirectory = "packages/geotoolz-ops" }
-geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "754f8b909878f5c05f8ba64d0f1f26f1c620a9f2", subdirectory = "packages/geotoolz-array" }
+geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-ops" }
+geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-array" }
 functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.16" }
 radiomax = { git = "https://github.com/jejjohnson/radiomax", tag = "v0.0.16" }
 pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-evaluate-v0.4.1" }

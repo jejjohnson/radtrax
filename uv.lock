@@ -739,7 +739,7 @@ wheels = [
 [[package]]
 name = "geotoolz-array"
 version = "0.6.1"
-source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-array&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2#754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" }
+source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-array&rev=77168bd604d033d74ff57423200eab00a04cb050#77168bd604d033d74ff57423200eab00a04cb050" }
 dependencies = [
     { name = "affine" },
     { name = "functax" },
@@ -752,7 +752,7 @@ dependencies = [
 [[package]]
 name = "geotoolz-ops"
 version = "0.20.1"
-source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2#754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" }
+source = { git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=77168bd604d033d74ff57423200eab00a04cb050#77168bd604d033d74ff57423200eab00a04cb050" }
 dependencies = [
     { name = "affine" },
     { name = "einx" },
@@ -2629,7 +2629,7 @@ requires-dist = [
     { name = "gaussx", git = "https://github.com/jejjohnson/gaussx?rev=v0.6.12" },
     { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
     { name = "georeader-spaceml", marker = "extra == 'geo'", specifier = ">=2.4.1" },
-    { name = "geotoolz-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=754f8b909878f5c05f8ba64d0f1f26f1c620a9f2" },
+    { name = "geotoolz-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/geotoolz?subdirectory=packages%2Fgeotoolz-ops&rev=77168bd604d033d74ff57423200eab00a04cb050" },
     { name = "hitran-api", marker = "extra == 'hitran'" },
     { name = "jax", specifier = ">=0.10" },
     { name = "jaxlib", specifier = ">=0.10" },
