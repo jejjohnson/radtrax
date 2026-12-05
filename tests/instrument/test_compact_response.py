@@ -42,8 +42,11 @@ def test_compact_at_threshold_zero_matches_dense(
         srf, NU, shift_cm=shift_cm, compact=True, threshold=0.0
     )
     assert dense.compact is None and compact.compact is not None
-    # built on demand from the compact form, which renormalises each row
-    np.testing.assert_allclose(compact.response, dense.response, rtol=1e-12, atol=0)
+    # built on demand from the compact form, which renormalises each row; XLA
+    # flushes the subnormal tail weights to zero
+    np.testing.assert_allclose(
+        compact.response, dense.response, rtol=1e-12, atol=1e-300
+    )
     radiance = _radiance()
     expected = dense(radiance)
     np.testing.assert_allclose(compact(radiance), expected, rtol=1e-12, atol=0)

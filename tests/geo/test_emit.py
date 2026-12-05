@@ -92,7 +92,7 @@ def test_rows_sum_to_one_and_centroids_match_the_wavelengths() -> None:
 def test_instrument_is_the_gaussian_srf_band_integration() -> None:
     image = FakeEMIT()
     bands = [20, 60, 100]
-    instrument = emit_instrument(image, NU, bands=bands)
+    instrument = emit_instrument(image, NU, bands=bands, threshold=0.0)
     srf = SpectralResponseFunction(
         wavelengths_hr_nm=1e7 / NU[::-1],
         band_centers_nm=image.wavelengths[bands],
