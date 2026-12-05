@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/jejjohnson/radtrax/compare/v0.2.2...v0.2.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** declare gaussx-sketch, gaussx-linalg and gaussx-infer in place of gaussx ([#347](https://github.com/jejjohnson/radtrax/issues/347)) ([05ed56b](https://github.com/jejjohnson/radtrax/commit/05ed56b1693088cf1d9e7a90789591eff1988df5)), closes [#342](https://github.com/jejjohnson/radtrax/issues/342)
+
 ## [0.2.2](https://github.com/jejjohnson/radtrax/compare/v0.2.1...v0.2.2) (2026-12-05)
 
 
