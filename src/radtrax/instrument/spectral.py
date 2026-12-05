@@ -110,23 +110,23 @@ class BandInstrument(Instrument):
     """Band integration with a spectral shift, ``y_b = Σ_g f_bg L(ν_g + δ)``.
 
     On a fine grid a narrow band touches a few per cent of the nodes, so
-    :meth:`from_srf` also keeps the response in radiomax's compact form
+    :meth:`from_srf` keeps such a response in radiomax's compact form
     (``radiomax.radiometry.compact_response``): each band's nonzero weights
-    and their nodes. The call and :meth:`adjoint` then apply that form, a
-    gather of ``K`` nodes per band instead of a product with ``G``. ``response``
-    stays the dense matrix, for reading and comparison; while ``compact`` is
-    set, the call does not read it, so a gradient or an ``eqx.tree_at`` on
-    ``response`` does not reach the band values (build with
-    ``compact=False`` to differentiate with respect to the response).
+    and their nodes, a ``CompactResponse``. A compact instrument stores only
+    that form, never the dense ``(B, G)`` matrix; the call and
+    :meth:`adjoint` apply it as gathers of ``K`` nodes per band, and
+    :attr:`response` builds the dense matrix on demand. A dense instrument
+    stores its matrix, a differentiable leaf, as before.
 
     Attributes:
         nu_cm: Wavenumber grid [cm⁻¹], strictly increasing, ``(G,)``.
         response: Spectral response per band on ``nu_cm``, each row summing
-            to 1, ``(B, G)``.
+            to 1, ``(B, G)``: the stored leaf of a dense instrument, built
+            from ``compact`` for a compact one.
         shift_cm: Spectral shift ``δ`` [cm⁻¹], a differentiable leaf.
         band_names: One label per band.
-        compact: The same response as radiomax's ``CompactResponse``, or
-            ``None`` to apply ``response`` densely.
+        compact: The response as radiomax's ``CompactResponse``, or ``None``
+            for a dense instrument.
 
     Examples:
         >>> import jax.numpy as jnp
@@ -139,7 +139,7 @@ class BandInstrument(Instrument):
     """
 
     nu_cm: Float[Array, " G"]
-    response: Float[Array, "B G"]
+    _response: Float[Array, "B G"] | None
     shift_cm: Float[Array, ""]
     band_names: tuple[str, ...] = eqx.field(static=True)
     compact: CompactResponse | None
@@ -147,18 +147,21 @@ class BandInstrument(Instrument):
     def __init__(
         self,
         nu_cm: Float[ArrayLike, " G"],
-        response: Float[ArrayLike, "B G"],
+        response: Float[ArrayLike, "B G"] | CompactResponse,
         shift_cm: Float[ArrayLike, ""] = 0.0,
         band_names: tuple[str, ...] | None = None,
-        *,
-        compact: CompactResponse | None = None,
     ) -> None:
         self.nu_cm = jnp.asarray(nu_cm, dtype=float)
-        self.response = jnp.asarray(response, dtype=float)
+        if isinstance(response, CompactResponse):
+            self._response = None
+            # JAX arrays, so the integer tables are leaves under filter_jit too.
+            self.compact = jax.tree.map(jnp.asarray, response)
+            n_bands = int(self.compact.weights.shape[0])
+        else:
+            self._response = jnp.asarray(response, dtype=float)
+            self.compact = None
+            n_bands = self._response.shape[0] if self._response.ndim == 2 else 0
         self.shift_cm = jnp.asarray(shift_cm, dtype=float)
-        # JAX arrays, so the integer tables are leaves under filter_jit too.
-        self.compact = None if compact is None else jax.tree.map(jnp.asarray, compact)
-        n_bands = self.response.shape[0] if self.response.ndim == 2 else 0
         self.band_names = (
             tuple(f"B{b}" for b in range(n_bands))
             if band_names is None
@@ -171,35 +174,43 @@ class BandInstrument(Instrument):
                 f"BandInstrument: nu_cm must be (G,), got {self.nu_cm.shape}."
             )
         _check_increasing(self.nu_cm, "BandInstrument")
-        if self.response.ndim != 2 or self.response.shape[1] != self.nu_cm.shape[0]:
+        shape = (
+            (self.compact.weights.shape[0], self.compact.column_weights.shape[0])
+            if self.compact is not None
+            else self.response.shape
+        )
+        if len(shape) != 2 or shape[1] != self.nu_cm.shape[0]:
             raise ShapeError(
                 f"BandInstrument: response must be (B, G) with G = "
-                f"{self.nu_cm.shape[0]}, got {self.response.shape}."
+                f"{self.nu_cm.shape[0]}, got {shape}."
             )
-        if len(self.band_names) != self.response.shape[0]:
+        if len(self.band_names) != shape[0]:
             raise ShapeError(
                 f"BandInstrument: {len(self.band_names)} band names for "
-                f"{self.response.shape[0]} bands."
+                f"{shape[0]} bands."
             )
         if self.shift_cm.ndim != 0:
             raise ShapeError(
                 f"BandInstrument: shift_cm must be a scalar, got {self.shift_cm.shape}."
             )
-        if self.compact is not None and (
-            self.compact.weights.shape[0] != self.response.shape[0]
-            or self.compact.column_weights.shape[0] != self.response.shape[1]
-        ):
-            raise ShapeError(
-                f"BandInstrument: the compact response of "
-                f"{self.compact.weights.shape[0]} bands on "
-                f"{self.compact.column_weights.shape[0]} nodes does not fit the "
-                f"response {self.response.shape}."
-            )
 
     @property
     def n_bands(self) -> int:
         """Number of bands ``B``."""
-        return int(self.response.shape[0])
+        return len(self.band_names)
+
+    @property
+    def response(self) -> Float[Array, "B G"]:
+        """The response ``(B, G)``: the stored leaf, or built from ``compact``.
+
+        A compact instrument builds it on every access, ``B × G`` numbers, so
+        code that needs only the band count reads :attr:`n_bands`.
+        """
+        if self._response is not None:
+            return self._response
+        assert self.compact is not None
+        # row b of A is Aᵀ e_b
+        return apply_response_adjoint(self.compact, jnp.eye(self.n_bands))
 
     def _shifted(self, radiance: Float[ArrayLike, " G"]) -> Float[Array, " G"]:
         """``L(ν_g + δ)``, linear on the grid, edge values beyond it."""
@@ -239,7 +250,7 @@ class BandInstrument(Instrument):
             >>> [float(g) for g in instrument.adjoint(jnp.array([2.0, 4.0]))]
             [1.0, 3.0, 2.0]
         """
-        y = jnp.asarray(bands, dtype=self.response.dtype)
+        y = jnp.asarray(bands, dtype=self.nu_cm.dtype)
         if self.compact is not None:
             g = apply_response_adjoint(self.compact, y)  # Aᵀ y            (G,)
         else:
@@ -256,7 +267,7 @@ class BandInstrument(Instrument):
         shift_cm: Float[ArrayLike, ""] = 0.0,
         per_um: bool = False,
         compact: bool | None = None,
-        threshold: float = 0.0,
+        threshold: float = 1e-6,
     ) -> BandInstrument:
         """From a :class:`~radtrax.instrument.SpectralResponseFunction` built
         on the wavelengths of ``nu_cm``.
@@ -285,14 +296,16 @@ class BandInstrument(Instrument):
         $\\delta$ adds a relative error of about $2\\delta/\\tilde\\nu$
         (2e-4 for 0.1 cm⁻¹ at 900 cm⁻¹).
 
-        The response is also kept compact (``radiomax.radiometry.compact_response``)
-        when that stores fewer than half the entries of the dense matrix,
-        which a narrow band on a fine grid does. The compact form renormalises
-        each row to sum to 1, so with ``per_um=True``, whose rows do not, the
-        instrument stays dense. At ``threshold = 0`` the band values are the
-        dense ones to rounding; above it each band drops the weights under
-        ``τ`` of its peak, a share ``ε`` of its response, and moves by at most
-        ``ε (max L − min L)`` over its support.
+        The response is kept compact (``radiomax.radiometry.compact_response``),
+        and only compact, when that stores fewer than half the entries of the
+        dense matrix, which a narrow band on a fine grid does. Each band drops
+        the weights under ``τ`` of its peak (``threshold``, 1e-6 by default),
+        a share ``ε`` of its response, and is renormalised, so a band value
+        moves by at most ``ε (max L − min L)`` over the band's support; for a
+        Gaussian band at 1e-6, ``ε`` is about 1e-7. At ``threshold = 0`` the
+        compact values are the dense ones to rounding. The compact form
+        renormalises each row to sum to 1, so with ``per_um=True``, whose rows
+        do not, the instrument stays dense and keeps every weight.
 
         Args:
             srf: The SRF, on ``wavelengths_hr_nm = 1e7 / nu_cm[::-1]``.
@@ -302,10 +315,11 @@ class BandInstrument(Instrument):
                 radiance per cm⁻¹ [W m⁻² sr⁻¹ (cm⁻¹)⁻¹]; otherwise the band
                 average is in the input's units.
             compact: ``None`` keeps the compact form when it stores under half
-                the dense entries, ``True`` always and ``False`` never (to
-                differentiate with respect to ``response``).
+                the dense entries, ``True`` always and ``False`` never (a dense,
+                differentiable ``response``).
             threshold: ``τ``, the share of each band's peak below which a
                 weight is dropped from the compact form; 0 keeps every nonzero.
+                It does not apply to a dense instrument.
 
         Returns:
             The instrument, ``(G,) → (B,)``.
@@ -341,7 +355,6 @@ class BandInstrument(Instrument):
                 "1e7 / nu_cm[::-1] (the wavenumber grid in ascending wavelength)."
             )
         response = srf.matrix[:, ::-1]  # (B, G), rows summing to 1
-        kept = None
         if per_um:  # f_bg = w_bg ν_g² / 10⁴, so y_b = Σ_g w_bg L_λ(ν_g)
             if compact:
                 raise ParameterError(
@@ -351,7 +364,9 @@ class BandInstrument(Instrument):
             response = np.asarray(to_per_um(response, nu))
         elif compact is not False:
             kept = _compact_response(response, threshold, always=bool(compact))
-        return cls(nu, response, shift_cm, srf.band_names, compact=kept)
+            if kept is not None:
+                return cls(nu, kept, shift_cm, srf.band_names)
+        return cls(nu, response, shift_cm, srf.band_names)
 
 
 class GaussianInstrument(Instrument):

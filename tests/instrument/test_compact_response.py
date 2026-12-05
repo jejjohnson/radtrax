@@ -38,9 +38,12 @@ def test_compact_at_threshold_zero_matches_dense(
     srf: SpectralResponseFunction, shift_cm: float
 ) -> None:
     dense = BandInstrument.from_srf(srf, NU, shift_cm=shift_cm, compact=False)
-    compact = BandInstrument.from_srf(srf, NU, shift_cm=shift_cm, compact=True)
+    compact = BandInstrument.from_srf(
+        srf, NU, shift_cm=shift_cm, compact=True, threshold=0.0
+    )
     assert dense.compact is None and compact.compact is not None
-    np.testing.assert_allclose(compact.response, dense.response, rtol=0, atol=0)
+    # built on demand from the compact form, which renormalises each row
+    np.testing.assert_allclose(compact.response, dense.response, rtol=1e-12, atol=0)
     radiance = _radiance()
     expected = dense(radiance)
     np.testing.assert_allclose(compact(radiance), expected, rtol=1e-12, atol=0)
@@ -52,10 +55,22 @@ def test_the_rule_keeps_compact_only_when_it_pays(
     srf: SpectralResponseFunction,
 ) -> None:
     # At τ = 0 a Gaussian reaches ~38σ before it underflows: half the grid.
-    assert BandInstrument.from_srf(srf, NU).compact is None
-    compact = BandInstrument.from_srf(srf, NU, threshold=1e-6).compact
+    assert BandInstrument.from_srf(srf, NU, threshold=0.0).compact is None
+    # At the default τ = 1e-6 it keeps ~5σ each side.
+    compact = BandInstrument.from_srf(srf, NU).compact
     assert compact is not None
     assert compact.weights.shape[1] < NU.size / 4
+
+
+def test_a_compact_instrument_stores_no_dense_matrix(
+    srf: SpectralResponseFunction,
+) -> None:
+    instrument = BandInstrument.from_srf(srf, NU)
+    n_bands = srf.n_bands
+    assert instrument.compact is not None and instrument.n_bands == n_bands
+    for leaf in jax.tree_util.tree_leaves(instrument):
+        assert np.size(leaf) < n_bands * NU.size / 2
+    assert instrument.response.shape == (n_bands, NU.size)  # built on demand
 
 
 def test_per_um_stays_dense(srf: SpectralResponseFunction) -> None:
@@ -115,16 +130,29 @@ def test_the_shift_gradient_matches_the_dense_one(
         return jnp.sum(moved(radiance))
 
     dense = BandInstrument.from_srf(srf, NU, compact=False)
-    compact = BandInstrument.from_srf(srf, NU, compact=True)
+    compact = BandInstrument.from_srf(srf, NU, compact=True, threshold=0.0)
     shift = jnp.asarray(0.37)
     expected = jax.grad(total, argnums=1)(dense, shift)
     got = jax.grad(total, argnums=1)(compact, shift)
     np.testing.assert_allclose(got, expected, rtol=1e-12)
 
 
-def test_a_compact_response_of_another_shape_is_rejected(
+def test_a_compact_response_on_another_grid_is_rejected(
     srf: SpectralResponseFunction,
 ) -> None:
     compact = BandInstrument.from_srf(srf, NU, compact=True).compact
-    with pytest.raises(ValueError, match="compact response"):
-        BandInstrument(NU, np.eye(NU.size)[:2], compact=compact)
+    assert compact is not None
+    with pytest.raises(ValueError, match="response must be"):
+        BandInstrument(NU[:-1], compact)
+
+
+def test_the_observation_model_takes_a_compact_instrument(
+    srf: SpectralResponseFunction,
+) -> None:
+    from radtrax.retrieval.var3d import RadianceObservationModel
+
+    instrument = BandInstrument.from_srf(srf, NU)
+    model = RadianceObservationModel(jnp.zeros(NU.size), instrument)
+    assert model.n_bands == srf.n_bands
+    with pytest.raises(ValueError, match="does not align"):
+        RadianceObservationModel(jnp.zeros(NU.size - 1), instrument)

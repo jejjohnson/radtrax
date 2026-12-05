@@ -119,10 +119,10 @@ class RadianceObservationModel(eqx.Module):
             )
         if not isinstance(instrument, BandInstrument):
             instrument, a = _from_srf_matrix(instrument, a)
-        if instrument.response.shape[1] != a.size:
+        if instrument.nu_cm.shape[0] != a.size:
             raise ShapeError(
-                f"RadianceObservationModel: the instrument's response "
-                f"{instrument.response.shape} does not align with "
+                f"RadianceObservationModel: the instrument's grid "
+                f"({instrument.nu_cm.shape[0]} nodes) does not align with "
                 f"absorption_coeff_hr (n_lambda={a.size})."
             )
         self.absorption_coeff_hr = a
@@ -141,7 +141,7 @@ class RadianceObservationModel(eqx.Module):
     @property
     def n_bands(self) -> int:
         """Number of sensor bands."""
-        return int(self.instrument.response.shape[-2])
+        return self.instrument.n_bands
 
     @property
     def srf_matrix(self) -> Float[Array, "B Ghr"]:
