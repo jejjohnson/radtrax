@@ -42,7 +42,7 @@ dependencies = [
     "gaussx-linalg>=0.10.0",
     "gaussx-infer>=0.10.0",
     # the curvature and retrieval diagnostics (argminax.curvature, argminax.diagnose).
-    "argminax>=0.0.4",
+    "argminax>=0.1.1",
     # Legendre polynomials for the spectral albedo (functax.basis.polynomial).
     "functax[jax]>=0.0.6",
     # physical constants and the ideal-gas law.
@@ -93,17 +93,18 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 # and pipekit-evaluate-v0.4.1, and all of them move together. Every pipekit
 # package is pinned to that one tag: per-package tags make uv report
 # conflicting URLs for pipekit-ops, which they all reference; geophysix and
-# radiomax pin it too. argminax requires gaussx as
-# `git+https://github.com/jejjohnson/gaussx@v0.6.12`, and uv reads a `tag =`
-# source as a different URL from that, so both pin their tag with `rev =`.
+# radiomax pin it too. argminax requires the gaussx packages as
+# `git+https://github.com/jejjohnson/gaussx@gaussx-v0.10.0#subdirectory=packages/<name>`,
+# and uv reads a `tag =` source as a different URL from that, so the gaussx
+# packages pin their tag with `rev =`.
 # A plain `pip install` reads only the PyPI-style
 # requirements above, so radtrax installs with uv until all are on PyPI (#25).
 [tool.uv.sources]
-argminax = { git = "https://github.com/jejjohnson/argminax", rev = "v0.0.4" }
+argminax = { git = "https://github.com/jejjohnson/argminax", tag = "v0.1.1" }
 # All three gaussx packages come from one tag, gaussx-v0.10.0.
-gaussx-sketch = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-sketch" }
-gaussx-linalg = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-linalg" }
-gaussx-infer = { git = "https://github.com/jejjohnson/gaussx", tag = "gaussx-v0.10.0", subdirectory = "packages/gaussx-infer" }
+gaussx-sketch = { git = "https://github.com/jejjohnson/gaussx", rev = "gaussx-v0.10.0", subdirectory = "packages/gaussx-sketch" }
+gaussx-linalg = { git = "https://github.com/jejjohnson/gaussx", rev = "gaussx-v0.10.0", subdirectory = "packages/gaussx-linalg" }
+gaussx-infer = { git = "https://github.com/jejjohnson/gaussx", rev = "gaussx-v0.10.0", subdirectory = "packages/gaussx-infer" }
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
 geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-ops" }
 geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-array" }
