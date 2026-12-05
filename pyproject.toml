@@ -44,9 +44,9 @@ dependencies = [
     # Legendre polynomials for the spectral albedo (functax.basis.polynomial).
     "functax[jax]>=0.0.6",
     # physical constants and the ideal-gas law.
-    "geophysix>=0.0.10",
+    "geophysix>=0.0.12",
     # Planck's law, observation geometry, BRDF kernels and response matrices.
-    "radiomax>=0.0.13",
+    "radiomax>=0.0.16",
     "numpy>=2.0",
     "xarray",
     # backs the compressed-NetCDF round-trip of the cross-section tables.
@@ -84,13 +84,14 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 
 # gaussx, argminax, geotoolz-ops, radiomax and pipekit-ops are not on PyPI yet: resolve
 # them from git, as plumax does. geotoolz-ops and geotoolz-array (geoops on the
-# GeoArray carrier) are pinned to one geotoolz commit on main, 543ad57, as in
-# plumax, until geotoolz tags them; functax is geoarray's own git dependency,
-# at the tag geotoolz pins. Every pipekit package is pinned to the one tag
-# pipekit-array-v0.3.0: per-package tags make uv report conflicting URLs for
-# pipekit-ops, which they all reference. geophysix, radiomax and geotoolz pin
-# that tag too, and geotoolz these geophysix and radiomax tags, so the four
-# move together. argminax requires gaussx as
+# GeoArray carrier) are pinned to one geotoolz commit on main, 77168bd, until
+# geotoolz tags them. uv applies geotoolz's own [tool.uv.sources] to them, so
+# functax, geophysix, radiomax and pipekit sit at the tags that commit pins:
+# functax v0.0.16, geophysix v0.0.12, radiomax v0.0.16 (compact_response, #343)
+# and pipekit-evaluate-v0.4.1, and all of them move together. Every pipekit
+# package is pinned to that one tag: per-package tags make uv report
+# conflicting URLs for pipekit-ops, which they all reference; geophysix and
+# radiomax pin it too. argminax requires gaussx as
 # `git+https://github.com/jejjohnson/gaussx@v0.6.12`, and uv reads a `tag =`
 # source as a different URL from that, so both pin their tag with `rev =`.
 # A plain `pip install` reads only the PyPI-style
@@ -98,13 +99,13 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 [tool.uv.sources]
 argminax = { git = "https://github.com/jejjohnson/argminax", rev = "v0.0.4" }
 gaussx = { git = "https://github.com/jejjohnson/gaussx", rev = "v0.6.12" }
-geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.10" }
-geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "543ad577824dc28e2997c450e413cc7018c7f7cc", subdirectory = "packages/geotoolz-ops" }
-geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "543ad577824dc28e2997c450e413cc7018c7f7cc", subdirectory = "packages/geotoolz-array" }
-functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.6" }
-radiomax = { git = "https://github.com/jejjohnson/radiomax", tag = "v0.0.13" }
-pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-array-v0.3.0" }
-pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-array-v0.3.0" }
+geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
+geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-ops" }
+geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-array" }
+functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.16" }
+radiomax = { git = "https://github.com/jejjohnson/radiomax", tag = "v0.0.16" }
+pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-evaluate-v0.4.1" }
+pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-evaluate-v0.4.1" }
 
 [dependency-groups]
 dev = [
