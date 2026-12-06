@@ -260,7 +260,7 @@ agent can read and follow them), and two read-only review checklists in
 | Verify before a PR | `pre-pr-check` |
 | Review a change | `radtrax-review` (+ the read-only `.claude/agents/reuse-reviewer.md` and `numerics-reviewer.md`) |
 | Write a squash commit message | `squash-commit` |
-| Open or link GitHub issues | `create-gh-issue`, `link-gh-issues` (templates in `.github/ISSUE_TEMPLATE/`; `make gh-labels`, `gh-sub`, `gh-block`, `gh-show`) |
+| Open or link GitHub issues | `report` (write the body), `gh-issue` (file it), `link-gh-issues` (templates in `.github/ISSUE_TEMPLATE/`; `make gh-labels`, `gh-sub`, `gh-block`, `gh-show`) |
 
 The five extension-point recipes each cover one protocol: the abstract base,
 shapes, float64, the gradient check, tests, the API page and the capability

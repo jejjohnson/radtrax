@@ -16,7 +16,7 @@ specific to Claude Code.
   - extension points, one per protocol: `add-opacity-provider`,
     `add-solver`, `add-surface`, `add-instrument`, `add-noise-model`;
   - shipping: `pre-pr-check`, `radtrax-review`, `squash-commit`;
-  - GitHub housekeeping: `create-gh-issue`, `link-gh-issues`.
+  - GitHub housekeeping: `link-gh-issues`; the maintainer's `report` skill writes an issue body and `gh-issue` files it.
 - **Subagents** (`.claude/agents/`), both read-only, both used by
   `radtrax-review`; run them on any diff that adds code, before
   committing:
