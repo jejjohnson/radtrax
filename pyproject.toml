@@ -73,7 +73,7 @@ geo = [
     "georeader-spaceml>=2.4.1",
     "geotoolz-ops>=0.18.1",
     "openpyxl>=3.1",
-    "pipekit-ops>=0.4.0",
+    "pipekit-ops>=0.4.3",
     "tqdm>=4",
     "typing-extensions>=4",
 ]
@@ -90,15 +90,23 @@ Documentation = "https://jejjohnson.github.io/radtrax"
 # geotoolz tags them. uv applies geotoolz's own [tool.uv.sources] to them, so
 # functax, geophysix, radiomax and pipekit sit at the tags that commit pins:
 # functax v0.0.16, geophysix v0.0.12, radiomax v0.0.16 (compact_response, #343)
-# and pipekit-evaluate-v0.4.1, and all of them move together. Every pipekit
-# package is pinned to that one tag: per-package tags make uv report
-# conflicting URLs for pipekit-ops, which they all reference; geophysix and
-# radiomax pin it too. argminax requires the gaussx packages as
+# and pipekit-evaluate-v0.4.1, and all of them move together. radtrax itself
+# needs pipekit-ops 0.4.3 (Operator.fingerprint, #350), which none of those
+# pins yet, so every pipekit package is pinned to the one tag
+# pipekit-ops-v0.4.3 and [tool.uv] override-dependencies replaces the
+# pipekit-ops and pipekit-array requirements of geotoolz, geophysix and
+# radiomax with it; without the override uv reports conflicting URLs for
+# pipekit-ops. The pipekit-array override keeps the compat and numpy extras
+# that geotoolz-array asks for. Drop the override once those upstreams pin
+# pipekit-ops 0.4.3 or later. argminax requires the gaussx packages as
 # `git+https://github.com/jejjohnson/gaussx@gaussx-v0.10.0#subdirectory=packages/<name>`,
 # and uv reads a `tag =` source as a different URL from that, so the gaussx
 # packages pin their tag with `rev =`.
 # A plain `pip install` reads only the PyPI-style
 # requirements above, so radtrax installs with uv until all are on PyPI (#25).
+[tool.uv]
+override-dependencies = ["pipekit-ops>=0.4.3", "pipekit-array[compat,numpy]>=0.3.5"]
+
 [tool.uv.sources]
 argminax = { git = "https://github.com/jejjohnson/argminax", tag = "v0.1.1" }
 # All three gaussx packages come from one tag, gaussx-v0.10.0.
@@ -110,8 +118,8 @@ geotoolz-ops = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd6
 geotoolz-array = { git = "https://github.com/jejjohnson/geotoolz", rev = "77168bd604d033d74ff57423200eab00a04cb050", subdirectory = "packages/geotoolz-array" }
 functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.16" }
 radiomax = { git = "https://github.com/jejjohnson/radiomax", tag = "v0.0.16" }
-pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-evaluate-v0.4.1" }
-pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-evaluate-v0.4.1" }
+pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-ops-v0.4.3" }
+pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-ops-v0.4.3" }
 
 [dependency-groups]
 dev = [
