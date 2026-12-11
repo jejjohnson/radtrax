@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/jejjohnson/radtrax/compare/v0.2.3...v0.2.4) (2026-12-11)
+
+
+### Bug Fixes
+
+* **geo:** matched-filter operators hash their forward models, atmosphere, surface and geometry ([#359](https://github.com/jejjohnson/radtrax/issues/359)) ([0fc1e4e](https://github.com/jejjohnson/radtrax/commit/0fc1e4ed0aabb87668ff94927686f578d09d8a40)), closes [#350](https://github.com/jejjohnson/radtrax/issues/350)
+
 ## [0.2.3](https://github.com/jejjohnson/radtrax/compare/v0.2.2...v0.2.3) (2026-12-05)
 
 
