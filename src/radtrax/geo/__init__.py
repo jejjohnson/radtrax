@@ -30,7 +30,9 @@
   the one matched-filter core (radtrax#29), ported from geotoolz;
   :class:`UnitAbsorptionTarget` gives them v0's ``ForwardModel`` target
   (radtrax#98), and :class:`MatchedFilterSensitivity` the score's per-pixel
-  sensitivity (radtrax#311).
+  sensitivity (radtrax#311); :meth:`ColumnEnhancement.fit` stores a
+  scene's background as a :class:`Background`, to score its patches
+  against (radtrax#358).
 - :class:`MBMP` (:mod:`radtrax.geo.mbmp`): the Sentinel-2 multi-band
   multi-pass signal, geotoolz's former ``plume.SBMP`` (radtrax#30), with
   optional per-pass scale factors; :class:`SBMP` and :class:`MBSP` complete
@@ -81,6 +83,7 @@ _OPERATORS = {
     "AdaptiveWindowBackground": "matched_filter",
     "ApplyAdaptiveMF": "matched_filter",
     "ApplyClusterMF": "matched_filter",
+    "Background": "matched_filter",
     "ColumnEnhancement": "matched_filter",
     "DetectionThreshold": "matched_filter",
     "EstimateCovEmpirical": "matched_filter",
@@ -89,6 +92,7 @@ _OPERATORS = {
     "EstimateMean": "matched_filter",
     "GMMClusterBackground": "matched_filter",
     "LinearTargetFromObs": "matched_filter",
+    "LowRankCov": "matched_filter",
     "MatchedFilter": "matched_filter",
     "MatchedFilterPixel": "matched_filter",
     "MatchedFilterSNR": "matched_filter",
@@ -123,6 +127,7 @@ if TYPE_CHECKING:
         AdaptiveWindowBackground,
         ApplyAdaptiveMF,
         ApplyClusterMF,
+        Background,
         ColumnEnhancement,
         DetectionThreshold,
         EstimateCovEmpirical,
@@ -131,6 +136,7 @@ if TYPE_CHECKING:
         EstimateMean,
         GMMClusterBackground,
         LinearTargetFromObs,
+        LowRankCov,
         MatchedFilter,
         MatchedFilterPixel,
         MatchedFilterSensitivity,
@@ -159,6 +165,7 @@ __all__ = [
     "AdaptiveWindowBackground",
     "ApplyAdaptiveMF",
     "ApplyClusterMF",
+    "Background",
     "ColumnEnhancement",
     "DetectionThreshold",
     "EstimateCovEmpirical",
@@ -167,6 +174,7 @@ __all__ = [
     "EstimateMean",
     "GMMClusterBackground",
     "LinearTargetFromObs",
+    "LowRankCov",
     "MatchedFilter",
     "MatchedFilterPixel",
     "MatchedFilterSNR",

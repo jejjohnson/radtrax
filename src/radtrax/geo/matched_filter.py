@@ -44,11 +44,12 @@ import copy
 import dataclasses
 import functools
 import hashlib
+import io
 import itertools
 import json
 import os
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple
 
 import equinox as eqx
 import gaussx_linalg
@@ -351,7 +352,7 @@ class Background:
             arrays["cov"] = self.cov
         return arrays
 
-    def save(self, path: str | os.PathLike[str] | IO[bytes]) -> None:
+    def save(self, path: str | os.PathLike[str] | io.IOBase) -> None:
         """Write the background to an uncompressed ``.npz`` file.
 
         Args:
@@ -371,7 +372,7 @@ class Background:
             np.savez(path, **payload)  # type: ignore[arg-type]
 
     @classmethod
-    def load(cls, path: str | os.PathLike[str] | IO[bytes]) -> Background:
+    def load(cls, path: str | os.PathLike[str] | io.IOBase) -> Background:
         """Read a background written by :meth:`save`, bit for bit.
 
         Args:
