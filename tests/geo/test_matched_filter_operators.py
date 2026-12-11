@@ -1078,3 +1078,265 @@ def test_issue_350_equinox_models_hash_apart_and_closures_warn(
     assert closure.fingerprint() == {"obs_model": "unhashable:obs_model"}
     with pytest.warns(UnhashableStateWarning, match="ColumnEnhancement"):
         pipeline_hash(closure)
+
+
+# ── a scene's stored background (radtrax#358) ────────────────────────────────
+
+
+def _scene(n_bands: int = 5) -> np.ndarray:
+    """A ``(B, 16, 18)`` radiance-like scene with two NaN pixels."""
+    rng = np.random.default_rng(11)
+    level = np.linspace(10.0, 14.0, n_bands)[:, None, None]
+    scene = level * (1.0 + 0.02 * rng.normal(size=(n_bands, 16, 18)))
+    scene[:, 0, 0] = scene[:, 7, 9] = np.nan
+    return scene
+
+
+#: A patch of :func:`_scene` holding one of its NaN pixels.
+_PATCH = (slice(None), slice(3, 11), slice(5, 15))
+
+
+def _jax_obs(x: jax.Array) -> jax.Array:
+    """A traceable callable target: the band means of ``exp(-x / 10)``."""
+    return jnp.exp(-0.1 * jnp.asarray(x)).mean(axis=(1, 2))
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},
+        {"cov_method": "oas"},
+        {"cov_method": "lowrank", "rank": 3},
+        {"mean_method": "huber", "obs_model": _jax_obs},
+    ],
+    ids=["ledoit_wolf", "oas", "lowrank", "huber_obs_model"],
+)
+def test_a_patch_scored_against_its_scene_matches_the_whole_scene(kwargs) -> None:
+    """The contract of radtrax#358: fit(s).transform(p) is ColumnEnhancement()(s) on p."""
+    scene = _scene()
+    whole = np.asarray(rg.ColumnEnhancement(**kwargs)(scene))
+    fitted = rg.ColumnEnhancement(**kwargs).fit(scene)
+    patch = fitted.transform(scene[_PATCH])
+    expected = whole[_PATCH[1:]]
+    assert np.isnan(patch[4, 4]) and np.isnan(expected[4, 4])
+    scale = np.nanmax(np.abs(whole))
+    np.testing.assert_allclose(patch, expected, rtol=1e-12, atol=1e-12 * scale)
+    # calling the fitted operator is transform: nothing is re-estimated
+    np.testing.assert_array_equal(fitted(scene[_PATCH]), patch)
+
+    # The reason for the feature: a patch's own background scores it differently.
+    own = np.asarray(rg.ColumnEnhancement(**kwargs)(scene[_PATCH]))
+    finite = np.isfinite(expected)
+    assert np.abs(own - expected)[finite].max() > 1e-3 * scale
+
+
+def test_a_patch_of_a_geoarray_scene_keeps_its_carrier_and_fill() -> None:
+    values = _scene()
+    values[:, 0, 0] = values[:, 7, 9] = 12.0
+    scene = toy_geoarray(values, with_fill_pixels=True)
+    fitted = rg.ColumnEnhancement().fit(scene)
+    patch = toy_geoarray(np.asarray(scene)[:, :8, :8])  # holds the fill pixel (0, 0)
+    out = fitted(patch)
+    assert isinstance(out, GeoArray) and np.isnan(out.fill_value)
+    assert np.isnan(np.asarray(out)).sum() == 1 and np.isnan(np.asarray(out)[0, 0])
+    expected = np.asarray(rg.ColumnEnhancement()(scene))[:8, :8]
+    np.testing.assert_allclose(np.asarray(out), expected, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("cov_method", ["ledoit_wolf", "lowrank"])
+def test_without_a_background_the_operator_is_unchanged(cov_method: str) -> None:
+    """Bitwise today's chain, written out: EstimateMean, the estimator, MatchedFilter."""
+    scene = _scene()
+    mean = rg.EstimateMean(method="median")(scene)
+    if cov_method == "lowrank":
+        cov_op = rg.EstimateCovLowRank(mean=mean, rank=3, tikhonov=1e-3)(scene)
+    else:
+        cov_op = rg.EstimateCovShrunk(mean=mean, method=cov_method)(scene)
+    expected = rg.MatchedFilter(mean=mean, cov_op=cov_op, target=np.ones(5))(scene)
+    op = rg.ColumnEnhancement(cov_method=cov_method, rank=3)
+    np.testing.assert_array_equal(op(scene), expected)
+
+
+def test_fit_returns_a_new_operator_and_leaves_this_one_alone() -> None:
+    op = rg.ColumnEnhancement(cov_method="oas")
+    fitted = op.fit(_scene())
+    assert fitted is not op and type(fitted) is rg.ColumnEnhancement
+    assert op.background_ is None
+    with pytest.raises(ValueError, match="holds no background"):
+        op.background()
+    with pytest.raises(ValueError, match="holds no background"):
+        op.transform(_scene())
+    bg = fitted.background()
+    assert isinstance(bg, rg.Background) and bg.cov.shape == (5, 5)
+    assert bg.method == {"mean_method": "median", "cov_method": "oas"}
+    np.testing.assert_array_equal(bg.target, np.ones(5))
+    lowrank = rg.ColumnEnhancement(cov_method="lowrank", rank=2).fit(_scene())
+    assert isinstance(lowrank.background().cov, rg.LowRankCov)
+    assert lowrank.background().method == {
+        "mean_method": "median",
+        "cov_method": "lowrank",
+        "rank": 2,
+        "tikhonov": 1e-3,
+    }
+
+
+def test_an_operator_with_a_background_estimates_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import radtrax.geo.matched_filter as mf
+
+    scene = _scene()
+    bg = rg.ColumnEnhancement(obs_model=_jax_obs).fit(scene).background()
+    expected = rg.ColumnEnhancement(obs_model=_jax_obs, background=bg)(scene)
+
+    def spy(*args, **kwargs):
+        raise AssertionError("an estimator ran")
+
+    monkeypatch.setattr(mf, "estimate_mean", spy)
+    monkeypatch.setattr(mf, "_estimate_cov", spy)
+    monkeypatch.setattr(mf.LinearTargetFromObs, "_apply", spy)
+    with pytest.raises(AssertionError, match="an estimator ran"):
+        rg.ColumnEnhancement()(scene)  # the spies are live
+    op = rg.ColumnEnhancement(obs_model=_jax_obs, background=bg)
+    np.testing.assert_array_equal(op(scene), expected)
+    np.testing.assert_array_equal(op.transform(scene[_PATCH]), expected[_PATCH[1:]])
+
+
+def test_a_patch_with_no_valid_pixel_is_all_fill() -> None:
+    fitted = rg.ColumnEnhancement().fit(_scene())
+    out = fitted.transform(np.full((5, 4, 4), np.nan))
+    assert out.shape == (4, 4) and np.isnan(out).all()
+
+
+def test_a_background_refuses_a_cube_with_other_bands() -> None:
+    fitted = rg.ColumnEnhancement().fit(_scene())
+    with pytest.raises(ValueError, match="the cube has 4 bands, the background 5"):
+        fitted.transform(_scene(4))
+    with shapes_unchecked(), pytest.raises(TypeError, match="must be a Background"):
+        rg.ColumnEnhancement(background=np.zeros(3))
+
+
+def _backgrounds() -> list[rg.Background]:
+    rng = np.random.default_rng(5)
+    dense = rg.Background(
+        mean=rng.normal(size=3),
+        cov=np.eye(3) + 0.1,
+        target=rng.normal(size=3),
+        method={"mean_method": "median", "cov_method": "ledoit_wolf"},
+    )
+    lowrank = rg.Background(
+        mean=rng.normal(size=3),
+        cov=rg.LowRankCov(
+            floor=np.full(3, 1e-3),
+            factors=np.array([[1.0], [0.0], [0.0]]),
+            eigenvalues=np.array([2.0]),
+        ),
+        target=rng.normal(size=3),
+        method={"cov_method": "lowrank", "rank": 1, "tikhonov": 1e-3},
+    )
+    floor_only = rg.ColumnEnhancement(cov_method="lowrank").fit(
+        np.ones((4, 3, 3)) + np.arange(4.0)[:, None, None]
+    )
+    return [dense, lowrank, floor_only.background()]
+
+
+@pytest.mark.parametrize(
+    "bg", _backgrounds(), ids=["dense", "lowrank", "lowrank_floor_only"]
+)
+def test_background_save_load_round_trips_bitwise(bg: rg.Background, tmp_path) -> None:
+    import io
+
+    path = tmp_path / "background"  # written as given, no suffix added
+    bg.save(path)
+    assert path.exists()
+    buffer = io.BytesIO()
+    bg.save(buffer)
+    buffer.seek(0)
+    for loaded in (rg.Background.load(path), rg.Background.load(buffer)):
+        assert loaded.method == bg.method
+        assert loaded.digest() == bg.digest()
+        for name, value in bg._arrays().items():
+            stored = loaded._arrays()[name]
+            assert stored.dtype == value.dtype
+            assert stored.tobytes() == value.tobytes()
+        np.testing.assert_array_equal(
+            loaded.operator().as_matrix(), bg.operator().as_matrix()
+        )
+
+
+def test_background_load_refuses_another_file(tmp_path) -> None:
+    path = tmp_path / "other.npz"
+    np.savez(path, mean=np.zeros(3))
+    with pytest.raises(ValueError, match=r"not a radtrax\.Background/1 file"):
+        rg.Background.load(path)
+
+
+@pytest.mark.parametrize("bg", _backgrounds()[:2], ids=["dense", "lowrank"])
+def test_background_digest_sees_every_element_and_setting(bg: rg.Background) -> None:
+    import dataclasses
+
+    digests = {bg.digest()}
+
+    def replaced(name: str, value: np.ndarray) -> rg.Background:
+        if name in ("mean", "target", "cov"):
+            return dataclasses.replace(bg, **{name: value})
+        field = name.removeprefix("cov_")
+        return dataclasses.replace(
+            bg, cov=dataclasses.replace(bg.cov, **{field: value})
+        )
+
+    for name, value in bg._arrays().items():
+        for index in np.ndindex(value.shape):
+            changed = np.array(value)
+            changed[index] = np.nextafter(changed[index], np.inf)
+            digests.add(replaced(name, changed).digest())
+    n_elements = sum(value.size for value in bg._arrays().values())
+    for key in bg.method:
+        digests.add(dataclasses.replace(bg, method=bg.method | {key: "other"}).digest())
+    digests.add(dataclasses.replace(bg, method=bg.method | {"extra": 1}).digest())
+    assert len(digests) == 1 + n_elements + len(bg.method) + 1
+
+
+def test_background_checks_its_shapes_and_method() -> None:
+    with shapes_unchecked():
+        with pytest.raises(ValueError, match="disagree"):
+            rg.Background(mean=np.zeros(3), cov=np.eye(2), target=np.ones(3), method={})
+        with pytest.raises(ValueError, match="disagree"):
+            rg.Background(mean=np.zeros(3), cov=np.eye(3), target=np.ones(2), method={})
+        with pytest.raises(ValueError, match="disagree"):
+            rg.LowRankCov(
+                floor=np.ones(3), factors=np.ones((3, 2)), eigenvalues=np.ones(1)
+            )
+    with pytest.raises(TypeError, match="JSON-serialisable"):
+        rg.Background(
+            mean=np.zeros(2), cov=np.eye(2), target=np.ones(2), method={"f": len}
+        )
+    mean = np.zeros(2)
+    bg = rg.Background(mean=mean, cov=np.eye(2), target=np.ones(2), method={})
+    assert not bg.mean.flags.writeable  # stored read-only, so the digest holds
+    assert mean.flags.writeable and bg.mean is not mean  # a copy
+
+
+def test_the_hash_sees_the_stored_background() -> None:
+    """Gate H (geostack#426): a stored background is in the fingerprint."""
+    from pipekit_ops import pipeline_hash
+    from pipekit_ops.testing import assert_hash_sees
+
+    dense, lowrank, _ = _backgrounds()
+    op = rg.ColumnEnhancement(background=dense)
+    assert op.fingerprint() == {"background": dense.digest()}
+    assert_hash_sees(op, "background_", lowrank)
+    assert pipeline_hash(op) != pipeline_hash(rg.ColumnEnhancement())
+    # with an obs_model too, both digests
+    both = rg.ColumnEnhancement(obs_model=_ScaledObs(1.0), background=dense)
+    assert set(both.fingerprint()) == {"obs_model", "background"}
+    assert_hash_sees(both, "background_", lowrank)
+    # without a background, the config holds no background key at all
+    assert "background" not in rg.ColumnEnhancement().get_config()
+
+
+def test_a_stored_background_refuses_a_config_reload() -> None:
+    op = rg.ColumnEnhancement(background=_backgrounds()[0])
+    assert op.get_config()["background"] == {"digest": op.background().digest()}
+    with shapes_unchecked(), pytest.raises(TypeError, match="config summary"):
+        Operator.from_state(json.loads(json.dumps(op.state)))

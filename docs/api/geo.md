@@ -73,6 +73,22 @@ ECOSTRESS's five thermal bands, B1 to B5 at about 8.3, 8.8, 9.2, 10.5 and 12.1 �
 
 ## `matched_filter`
 
+### Fit a scene, score its patches
+
+Called on a cube, `ColumnEnhancement` estimates the background mean μ, covariance Σ and target t from that cube, so a 128 × 128 patch is scored against the patch's own statistics and its ΔX differs from the same pixels in the whole-scene result. To score patches as the scene would, fit the background once on the scene, store it as a `Background`, and pass it back with `background=`; an operator holding a background scores against it and estimates nothing.
+
+```python
+from radtrax.geo import Background, ColumnEnhancement
+
+pre = ColumnEnhancement(obs_model=emit_obs).fit(scene)  # a new operator
+pre.background().save("2428711_004_background.npz")
+
+bg = Background.load("2428711_004_background.npz")
+delta_x = ColumnEnhancement(obs_model=emit_obs, background=bg)(patch)
+```
+
+For a patch `p` of a scene `s`, `ColumnEnhancement().fit(s).transform(p)` equals `ColumnEnhancement()(s)` on `p`'s pixels to float64 round-off. A `Background` stores Σ as computed: a dense `(B, B)` matrix for Ledoit–Wolf and OAS, or a `LowRankCov` (floor, factors, eigenvalues) for `"lowrank"`. `save` writes an `.npz` to a local path or an open binary file (one from `fsspec.open(url, "wb")` reaches an object store), `load` reads it back bit for bit, and `digest()` enters the operator's `pipeline_hash`, so two backgrounds never share a hash.
+
 ::: radtrax.geo.matched_filter
     options:
       show_root_heading: false
