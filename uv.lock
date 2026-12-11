@@ -1,19 +1,25 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_machine == 'ARM64' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and platform_machine == 'ARM64' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and platform_machine != 'ARM64' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and platform_machine == 'ARM64' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and platform_machine != 'ARM64' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and platform_machine == 'ARM64' and sys_platform == 'win32'",
     "python_full_version < '3.13' and platform_machine != 'ARM64' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+
+[manifest]
+overrides = [
+    { name = "pipekit-array", extras = ["compat", "numpy"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.3" },
+    { name = "pipekit-ops", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-ops-v0.4.3" },
 ]
 
 [[package]]
@@ -157,7 +163,7 @@ name = "cffi"
 version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
+    { name = "pycparser" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/eb/56/b1ba7935a17738ae8453301356628e8147c79dbb825bcbc73dc7401f9846/cffi-2.0.0.tar.gz", hash = "sha256:44d1b5909021139fe36001ae048dbdde8214afa20200eda0f64c068cac5d5529", size = 523588, upload-time = "2025-09-08T23:24:04.541Z" }
 wheels = [
@@ -779,7 +785,7 @@ dependencies = [
     { name = "affine" },
     { name = "functax" },
     { name = "numpy" },
-    { name = "pipekit-array" },
+    { name = "pipekit-array", extra = ["compat", "numpy"] },
     { name = "pipekit-ops" },
     { name = "pyproj" },
 ]
@@ -797,7 +803,7 @@ dependencies = [
     { name = "jaxtyping" },
     { name = "numpy" },
     { name = "pandas" },
-    { name = "pipekit-array" },
+    { name = "pipekit-array", extra = ["compat", "numpy"] },
     { name = "pipekit-ops" },
     { name = "pyproj" },
     { name = "radiomax" },
@@ -2091,7 +2097,7 @@ name = "pexpect"
 version = "4.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "ptyprocess" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/42/92/cc564bf6381ff43ce1f4d06852fc19a2f11d180f23dc32d9588bee2f149d/pexpect-4.9.0.tar.gz", hash = "sha256:ee7d41123f3c9911050ea2c2dac107568dc43b2d3b0c7557a33212c398ead30f", size = 166450, upload-time = "2023-11-25T09:07:26.339Z" }
 wheels = [
@@ -2171,8 +2177,8 @@ wheels = [
 
 [[package]]
 name = "pipekit-array"
-version = "0.3.2"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
+version = "0.3.5"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.3#a19f7ffc12a44473bb54b7d6625da82f274a2403" }
 dependencies = [
     { name = "pipekit-ops" },
 ]
@@ -2187,8 +2193,8 @@ numpy = [
 
 [[package]]
 name = "pipekit-ops"
-version = "0.4.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
+version = "0.4.3"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-ops-v0.4.3#a19f7ffc12a44473bb54b7d6625da82f274a2403" }
 
 [[package]]
 name = "platformdirs"
@@ -2591,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "radtrax"
-version = "0.2.2"
+version = "0.2.3"
 source = { editable = "." }
 dependencies = [
     { name = "argminax" },
@@ -2678,7 +2684,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "openpyxl", marker = "extra == 'geo'", specifier = ">=3.1" },
     { name = "optimistix", specifier = ">=0.1" },
-    { name = "pipekit-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1" },
+    { name = "pipekit-ops", marker = "extra == 'geo'", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-ops-v0.4.3" },
     { name = "radiomax", git = "https://github.com/jejjohnson/radiomax?tag=v0.0.16" },
     { name = "scikit-learn", specifier = ">=1.3" },
     { name = "scipy", specifier = ">=1.11" },

@@ -974,3 +974,107 @@ def test_column_enhancement_forwards_fd_step() -> None:
     expected = rg.MatchedFilter(mean=mean, cov_op=cov, target=np.full(3, 1e4))(cube)
     np.testing.assert_allclose(op(cube), expected, rtol=1e-6)
     assert op.get_config()["fd_step"] == 1e-7
+
+
+# ── fingerprints (radtrax#350) ───────────────────────────────────────────────
+
+
+class _ScaledObs(Operator):
+    """An observation model that is an Operator: ``y = scale · x``."""
+
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = scale
+
+    def _apply(self, x: np.ndarray) -> np.ndarray:
+        return self.scale * np.asarray(x)
+
+    def get_config(self) -> dict[str, float]:
+        return {"scale": self.scale}
+
+
+def _obs_at(synthetic_lut, hyperspectral_srf, T_K: float) -> RadianceObservationModel:
+    """The var3d fixture model at temperature ``T_K``."""
+    return RadianceObservationModel.from_lut(
+        synthetic_lut,
+        srf=hyperspectral_srf,
+        T_K=T_K,
+        p_atm=1.0,
+        path_length_cm=8.4e5,
+        amf=2.0,
+        vmr_reference=1.9e-6,
+    )
+
+
+@pytest.fixture
+def fresh_unhashable_warning(monkeypatch: pytest.MonkeyPatch) -> None:
+    """pipekit warns UnhashableStateWarning once per class and process; reset that."""
+    from pipekit_ops.saving import _fingerprint
+
+    monkeypatch.setattr(_fingerprint, "_WARNED", set())
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda obs: rg.ColumnEnhancement(obs_model=obs),
+        lambda obs: rg.LinearTargetFromObs(obs_model=obs),
+        lambda obs: rg.NonlinearTargetFromObs(obs_model=obs),
+    ],
+    ids=["ColumnEnhancement", "LinearTargetFromObs", "NonlinearTargetFromObs"],
+)
+def test_the_hash_sees_the_observation_model(
+    make, synthetic_lut, hyperspectral_srf
+) -> None:
+    """Gate H (geostack#426): an Equinox or Operator obs_model changes the hash."""
+    from pipekit_ops.testing import assert_hash_sees
+
+    obs = _obs_at(synthetic_lut, hyperspectral_srf, 280.0)
+    assert_hash_sees(
+        make(obs), "obs_model", _obs_at(synthetic_lut, hyperspectral_srf, 300.0)
+    )
+    assert_hash_sees(make(_ScaledObs(1.0)), "obs_model", _ScaledObs(3.0))
+
+
+def test_column_enhancement_without_an_obs_model_has_no_fingerprint() -> None:
+    from pipekit_ops import pipeline_hash
+
+    op = rg.ColumnEnhancement()
+    assert op.fingerprint() == {}
+    # no fingerprint: the hash keeps its pre-0.4.3 framing, sha256(state ‖ 0x00)
+    from pipekit_ops.saving import sha256_hex, stable_json
+
+    assert pipeline_hash(op) == sha256_hex(stable_json(op.state), b"\x00")
+
+
+def test_issue_350_equinox_models_hash_apart_and_closures_warn(
+    synthetic_lut, hyperspectral_srf, fresh_unhashable_warning
+) -> None:
+    """The reproduction of radtrax#350.
+
+    Two forward models that give different targets gave one pipeline hash.
+    With an Equinox (or Operator) model the hashes now differ; a bare
+    closure has no content to digest, so pipekit warns instead.
+    """
+    from pipekit_ops import UnhashableStateWarning, pipeline_hash
+
+    pre_a = rg.ColumnEnhancement(
+        obs_model=_obs_at(synthetic_lut, hyperspectral_srf, 280.0)
+    )
+    pre_b = rg.ColumnEnhancement(
+        obs_model=_obs_at(synthetic_lut, hyperspectral_srf, 300.0)
+    )
+    assert pipeline_hash(pre_a) != pipeline_hash(pre_b)
+    assert pipeline_hash(
+        rg.ColumnEnhancement(obs_model=_ScaledObs(1.0))
+    ) != pipeline_hash(rg.ColumnEnhancement(obs_model=_ScaledObs(3.0)))
+
+    def make_obs_model(scale: float):
+        def obs_model(state):
+            return scale * np.asarray(state)
+
+        return obs_model
+
+    closure = rg.ColumnEnhancement(obs_model=make_obs_model(1.0))
+    assert closure.fingerprint() == {"obs_model": "unhashable:obs_model"}
+    with pytest.warns(UnhashableStateWarning, match="ColumnEnhancement"):
+        pipeline_hash(closure)

@@ -163,3 +163,26 @@ def test_config_and_yaml(model: ForwardModel, atm: AtmosphericState) -> None:
     assert config["gas"] == "CH4" and config["log_cube"] is True
     assert config["profile"] == [1.0] * 20
     assert isinstance(config["model"], str)
+
+
+def test_the_hash_sees_the_model_and_scene(
+    model: ForwardModel, atm: AtmosphericState
+) -> None:
+    """Gate H (geostack#426): every Equinox input left out of the config is hashed.
+
+    The config records the model by name only and the atmosphere, surface
+    and geometry not at all (radtrax#350); the fingerprint digests each.
+    """
+    from pipekit_ops.testing import assert_hash_sees
+
+    from radtrax.atmosphere import ViewingGeometry
+    from radtrax.spectroscopy.synthetic import synthetic_table
+
+    op = rg.UnitAbsorptionTarget(
+        model=model, atmosphere=atm, surface=SURFACE, geometry=GEOMETRY
+    )
+    assert set(op.fingerprint()) == {"model", "atmosphere", "surface", "geometry"}
+    assert_hash_sees(op, "model", v0_model(synthetic_table(seed=2)))
+    assert_hash_sees(op, "atmosphere", atm.add_column("CH4", 0.05))
+    assert_hash_sees(op, "surface", Lambertian(0.3))
+    assert_hash_sees(op, "geometry", ViewingGeometry.from_angles(40.0, 10.0))
