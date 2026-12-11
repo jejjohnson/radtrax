@@ -40,12 +40,18 @@ Conventions that differ from geotoolz's own implementation:
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import functools
+import hashlib
 import itertools
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple
+import json
+import os
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple
 
 import equinox as eqx
+import gaussx_linalg
 import jax
 import jax.numpy as jnp
 import lineax as lx
@@ -108,7 +114,7 @@ try:
         restore_fill,
         wrap_like,
     )
-    from pipekit_ops import Operator, model_digest
+    from pipekit_ops import Operator, array_digest, model_digest
 except ModuleNotFoundError as err:  # pragma: no cover - the base-install gate
     raise MissingExtraError(
         "radtrax.geo.matched_filter needs the [geo] extra: pip install 'radtrax[geo]'"
@@ -152,6 +158,7 @@ __all__ = [
     "AdaptiveWindowBackground",
     "ApplyAdaptiveMF",
     "ApplyClusterMF",
+    "Background",
     "ColumnEnhancement",
     "DetectionThreshold",
     "EstimateCovEmpirical",
@@ -160,6 +167,7 @@ __all__ = [
     "EstimateMean",
     "GMMClusterBackground",
     "LinearTargetFromObs",
+    "LowRankCov",
     "MatchedFilter",
     "MatchedFilterPixel",
     "MatchedFilterSNR",
@@ -214,6 +222,217 @@ class StreamingBackgroundResult(NamedTuple):
 
     mean: Spectrum
     cov_op: lx.AbstractLinearOperator
+
+
+#: Format tag written into a saved :class:`Background`; :meth:`Background.load`
+#: refuses any other.
+BACKGROUND_FORMAT = "radtrax.Background/1"
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class LowRankCov:
+    """A low-rank plus diagonal covariance ``Σ = diag(floor) + V diag(d) Vᵀ``, as arrays.
+
+    The storable form of what ``cov_method="lowrank"`` fits
+    (:func:`radtrax.retrieval.matched_filter.estimate_cov_lowrank`): a
+    Tikhonov floor ``λ`` on the diagonal and the leading spectral directions
+    ``V`` with their covariance eigenvalues ``d``. ``r`` may be ``0`` (a
+    scene with no direction above the rank tolerance), when ``Σ`` is the
+    floor alone. The arrays are float64 copies, read-only.
+
+    Attributes:
+        floor: Diagonal of the base, ``(B,)``.
+        factors: Orthonormal spectral directions ``V``, ``(B, r)``.
+        eigenvalues: Covariance eigenvalues ``d``, ``(r,)``.
+    """
+
+    floor: Float[np.ndarray, " B"]
+    factors: Float[np.ndarray, "B r"]
+    eigenvalues: Float[np.ndarray, " r"]
+
+    def __post_init__(self) -> None:
+        for name in ("floor", "factors", "eigenvalues"):
+            object.__setattr__(self, name, _frozen_array(getattr(self, name)))
+        n_bands, rank = self.factors.shape if self.factors.ndim == 2 else (-1, -1)
+        if self.floor.shape != (n_bands,) or self.eigenvalues.shape != (rank,):
+            raise ShapeError(
+                "LowRankCov: floor (B,), factors (B, r) and eigenvalues (r,) "
+                f"disagree: {self.floor.shape}, {self.factors.shape}, "
+                f"{self.eigenvalues.shape}"
+            )
+
+    def operator(self) -> lx.AbstractLinearOperator:
+        """``Σ`` as the operator the estimator builds, solved by Woodbury.
+
+        Returns:
+            A ``gaussx_linalg.LowRankUpdate``, or a lineax diagonal operator
+            when ``r = 0``.
+        """
+        floor = jnp.asarray(self.floor)
+        if self.eigenvalues.size == 0:
+            return lx.DiagonalLinearOperator(floor)
+        factors = jnp.asarray(self.factors)
+        return gaussx_linalg.svd_low_rank_plus_diag(
+            floor, factors, jnp.asarray(self.eigenvalues), factors
+        )
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class Background:
+    """A scene's matched-filter background, storable: mean, covariance, target.
+
+    What :meth:`ColumnEnhancement.fit` estimates from a whole scene, so that
+    any patch of it can be scored against the scene's statistics rather than
+    its own (:meth:`ColumnEnhancement.background`). The arrays are float64
+    copies, read-only; ``method`` records how they were estimated.
+
+    Args:
+        mean: Background mean μ, ``(B,)``.
+        cov: Background covariance Σ: a dense ``(B, B)`` matrix
+            (``"ledoit_wolf"``, ``"oas"``, ``"empirical"``) or the factors of
+            a ``"lowrank"`` fit.
+        target: Target signature t, ``(B,)``.
+        method: The estimator settings, JSON-serialisable.
+
+    Raises:
+        ShapeError: If the arrays disagree on the band count ``B``.
+        ArgumentTypeError: If ``method`` is not JSON-serialisable.
+
+    Examples:
+        >>> import numpy as np
+        >>> bg = Background(
+        ...     mean=np.zeros(2), cov=np.eye(2), target=np.ones(2),
+        ...     method={"mean_method": "median"},
+        ... )
+        >>> len(bg.digest())
+        64
+    """
+
+    mean: Spectrum
+    cov: CovMatrix | LowRankCov
+    target: Spectrum
+    method: dict[str, Any]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "mean", _frozen_array(self.mean))
+        object.__setattr__(self, "target", _frozen_array(self.target))
+        if not isinstance(self.cov, LowRankCov):
+            object.__setattr__(self, "cov", _frozen_array(self.cov))
+        try:
+            method = json.loads(json.dumps(dict(self.method), allow_nan=False))
+        except (TypeError, ValueError) as err:
+            raise ArgumentTypeError(
+                f"Background: method must be JSON-serialisable, got {self.method!r}"
+            ) from err
+        object.__setattr__(self, "method", method)
+        n_bands = self.mean.shape[0] if self.mean.ndim == 1 else -1
+        shape = (n_bands, n_bands)
+        if self.target.shape != (n_bands,) or _cov_shape(self.cov) != shape:
+            raise ShapeError(
+                "Background: mean (B,), cov (B, B) and target (B,) disagree: "
+                f"{self.mean.shape}, {_cov_shape(self.cov)}, {self.target.shape}"
+            )
+
+    def operator(self) -> lx.AbstractLinearOperator:
+        """``Σ`` as a lineax / gaussx operator, for the matched-filter core."""
+        if isinstance(self.cov, LowRankCov):
+            return self.cov.operator()
+        return _dense_operator(self.cov)
+
+    def _arrays(self) -> dict[str, np.ndarray]:
+        arrays = {"mean": self.mean, "target": self.target}
+        if isinstance(self.cov, LowRankCov):
+            arrays |= {
+                "cov_floor": self.cov.floor,
+                "cov_factors": self.cov.factors,
+                "cov_eigenvalues": self.cov.eigenvalues,
+            }
+        else:
+            arrays["cov"] = self.cov
+        return arrays
+
+    def save(self, path: str | os.PathLike[str] | IO[bytes]) -> None:
+        """Write the background to an uncompressed ``.npz`` file.
+
+        Args:
+            path: A local path, written as given (no suffix is added), or an
+                open binary file, such as one from ``fsspec.open(url, "wb")``
+                for an object store.
+        """
+        payload = {
+            "format": np.asarray(BACKGROUND_FORMAT),
+            "method": np.asarray(json.dumps(self.method, sort_keys=True)),
+            **self._arrays(),
+        }
+        if isinstance(path, str | os.PathLike):
+            with open(path, "wb") as f:
+                np.savez(f, **payload)  # type: ignore[arg-type]
+        else:
+            np.savez(path, **payload)  # type: ignore[arg-type]
+
+    @classmethod
+    def load(cls, path: str | os.PathLike[str] | IO[bytes]) -> Background:
+        """Read a background written by :meth:`save`, bit for bit.
+
+        Args:
+            path: A local path or an open binary file.
+
+        Returns:
+            The background.
+
+        Raises:
+            ParameterError: If the file is not a saved ``Background``.
+        """
+        with np.load(path, allow_pickle=False) as data:
+            fmt = str(data["format"]) if "format" in data.files else None
+            if fmt != BACKGROUND_FORMAT:
+                raise ParameterError(
+                    f"Background.load: not a {BACKGROUND_FORMAT} file (format {fmt!r})"
+                )
+            if "cov" in data.files:
+                cov: CovMatrix | LowRankCov = data["cov"]
+            else:
+                cov = LowRankCov(
+                    floor=data["cov_floor"],
+                    factors=data["cov_factors"],
+                    eigenvalues=data["cov_eigenvalues"],
+                )
+            return cls(
+                mean=data["mean"],
+                cov=cov,
+                target=data["target"],
+                method=json.loads(str(data["method"])),
+            )
+
+    def digest(self) -> str:
+        """SHA-256 of the arrays and the method, for provenance.
+
+        Each array enters by :func:`pipekit_ops.array_digest` (dtype, shape
+        and bytes), under its name, so a dense and a low-rank covariance never
+        collide; ``method`` enters as sorted JSON.
+
+        Returns:
+            The 64-character lowercase hex digest.
+        """
+        h = hashlib.sha256(BACKGROUND_FORMAT.encode())
+        for name, value in self._arrays().items():
+            h.update(f"\n{name}={array_digest(value)}".encode())
+        h.update(f"\nmethod={json.dumps(self.method, sort_keys=True)}".encode())
+        return h.hexdigest()
+
+
+def _frozen_array(value: Any) -> np.ndarray:
+    """A read-only float64 copy of ``value``."""
+    out = np.array(value, dtype=float, copy=True)
+    out.setflags(write=False)
+    return out
+
+
+def _cov_shape(cov: CovMatrix | LowRankCov) -> tuple[int, ...]:
+    if isinstance(cov, LowRankCov):
+        n_bands = cov.floor.shape[0]
+        return (n_bands, n_bands)
+    return cov.shape
 
 
 def _float64[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
