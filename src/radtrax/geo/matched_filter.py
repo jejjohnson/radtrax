@@ -108,7 +108,7 @@ try:
         restore_fill,
         wrap_like,
     )
-    from pipekit_ops import Operator
+    from pipekit_ops import Operator, model_digest
 except ModuleNotFoundError as err:  # pragma: no cover - the base-install gate
     raise MissingExtraError(
         "radtrax.geo.matched_filter needs the [geo] extra: pip install 'radtrax[geo]'"
@@ -1112,6 +1112,17 @@ class LinearTargetFromObs(Operator):
     def get_config(self) -> dict[str, Any]:
         return _target_config(self) | {"fd_step": self.fd_step}
 
+    def fingerprint(self) -> dict[str, str]:
+        """The digest of ``obs_model``, which ``get_config`` records by name only.
+
+        See :func:`pipekit_ops.model_digest`: an ``Operator`` gives its
+        ``pipeline_hash``, an Equinox model (a
+        :class:`~radtrax.retrieval.var3d.RadianceObservationModel`) its class,
+        tree structure and leaves, and a bare callable
+        ``"unhashable:<name>"``, which ``pipeline_hash`` warns about.
+        """
+        return {"obs_model": model_digest(self.obs_model)}
+
 
 class NonlinearTargetFromObs(Operator):
     """Finite-amplitude target ``H(x_b + α δx) − H(x_b)``, ``(B,)``.
@@ -1179,6 +1190,10 @@ class NonlinearTargetFromObs(Operator):
 
     def get_config(self) -> dict[str, Any]:
         return _target_config(self) | {"amplitude": self.amplitude}
+
+    def fingerprint(self) -> dict[str, str]:
+        """The digest of ``obs_model``; see :meth:`LinearTargetFromObs.fingerprint`."""
+        return {"obs_model": model_digest(self.obs_model)}
 
 
 class UnitAbsorptionTarget(Operator):
@@ -1278,6 +1293,21 @@ class UnitAbsorptionTarget(Operator):
             "log_cube": self.log_cube,
             "mean_method": self.mean_method,
             "axis": self.axis,
+        }
+
+    def fingerprint(self) -> dict[str, str]:
+        """Digests of the model and scene, which ``get_config`` leaves out.
+
+        ``model``, ``atmosphere``, ``surface`` and ``geometry`` are Equinox
+        modules, each digested by :func:`pipekit_ops.model_digest` (class, tree
+        structure and leaves), so a new atmosphere profile or viewing
+        geometry changes ``pipeline_hash``.
+        """
+        return {
+            "model": model_digest(self.model),
+            "atmosphere": model_digest(self.atmosphere),
+            "surface": model_digest(self.surface),
+            "geometry": model_digest(self.geometry),
         }
 
 
@@ -1392,6 +1422,16 @@ class ColumnEnhancement(Operator):
             "tikhonov": self.tikhonov,
             "axis": self.axis,
         }
+
+    def fingerprint(self) -> dict[str, str]:
+        """The digest of ``obs_model``, which ``get_config`` records by name only.
+
+        ``{}`` without an ``obs_model`` (the uniform target, all in the
+        config); otherwise as :meth:`LinearTargetFromObs.fingerprint`.
+        """
+        if self.obs_model is None:
+            return {}
+        return {"obs_model": model_digest(self.obs_model)}
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
