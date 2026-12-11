@@ -48,7 +48,7 @@ import io
 import itertools
 import json
 import os
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple
 
 import equinox as eqx
@@ -302,7 +302,9 @@ class Background:
     Examples:
         >>> import numpy as np
         >>> bg = Background(
-        ...     mean=np.zeros(2), cov=np.eye(2), target=np.ones(2),
+        ...     mean=np.zeros(2),
+        ...     cov=np.eye(2),
+        ...     target=np.ones(2),
         ...     method={"mean_method": "median"},
         ... )
         >>> len(bg.digest())
@@ -367,9 +369,9 @@ class Background:
         }
         if isinstance(path, str | os.PathLike):
             with open(path, "wb") as f:
-                np.savez(f, **payload)  # type: ignore[arg-type]
+                np.savez(f, **payload)
         else:
-            np.savez(path, **payload)  # type: ignore[arg-type]
+            np.savez(path, **payload)
 
     @classmethod
     def load(cls, path: str | os.PathLike[str] | io.IOBase) -> Background:

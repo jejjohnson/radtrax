@@ -1271,9 +1271,7 @@ def test_background_load_refuses_another_file(tmp_path) -> None:
         rg.Background.load(path)
 
 
-@pytest.mark.parametrize(
-    "bg", _backgrounds()[:2], ids=["dense", "lowrank"]
-)
+@pytest.mark.parametrize("bg", _backgrounds()[:2], ids=["dense", "lowrank"])
 def test_background_digest_sees_every_element_and_setting(bg: rg.Background) -> None:
     import dataclasses
 
@@ -1283,7 +1281,9 @@ def test_background_digest_sees_every_element_and_setting(bg: rg.Background) -> 
         if name in ("mean", "target", "cov"):
             return dataclasses.replace(bg, **{name: value})
         field = name.removeprefix("cov_")
-        return dataclasses.replace(bg, cov=dataclasses.replace(bg.cov, **{field: value}))
+        return dataclasses.replace(
+            bg, cov=dataclasses.replace(bg.cov, **{field: value})
+        )
 
     for name, value in bg._arrays().items():
         for index in np.ndindex(value.shape):
@@ -1300,13 +1300,9 @@ def test_background_digest_sees_every_element_and_setting(bg: rg.Background) -> 
 def test_background_checks_its_shapes_and_method() -> None:
     with shapes_unchecked():
         with pytest.raises(ValueError, match="disagree"):
-            rg.Background(
-                mean=np.zeros(3), cov=np.eye(2), target=np.ones(3), method={}
-            )
+            rg.Background(mean=np.zeros(3), cov=np.eye(2), target=np.ones(3), method={})
         with pytest.raises(ValueError, match="disagree"):
-            rg.Background(
-                mean=np.zeros(3), cov=np.eye(3), target=np.ones(2), method={}
-            )
+            rg.Background(mean=np.zeros(3), cov=np.eye(3), target=np.ones(2), method={})
         with pytest.raises(ValueError, match="disagree"):
             rg.LowRankCov(
                 floor=np.ones(3), factors=np.ones((3, 2)), eigenvalues=np.ones(1)
