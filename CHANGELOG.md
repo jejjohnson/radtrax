@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.5](https://github.com/jejjohnson/radtrax/compare/v0.2.4...v0.2.5) (2026-12-11)
+
+
+### Features
+
+* **geo:** a scene's background is fitted once by ColumnEnhancement, stored, and scored against by its patches ([#361](https://github.com/jejjohnson/radtrax/issues/361)) ([69f29d7](https://github.com/jejjohnson/radtrax/commit/69f29d76885ae35365cfd7b74089a5ba1967cd5c)), closes [#358](https://github.com/jejjohnson/radtrax/issues/358)
+
 ## [0.2.4](https://github.com/jejjohnson/radtrax/compare/v0.2.3...v0.2.4) (2026-12-11)
 
 
