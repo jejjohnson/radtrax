@@ -1542,6 +1542,16 @@ class ColumnEnhancement(Operator):
     :class:`EstimateCovLowRank`), :class:`LinearTargetFromObs` (a uniform
     unit target without ``obs_model``) and :class:`MatchedFilter`.
 
+    Called without ``background``, the operator estimates μ, Σ and t from the
+    cube it is given, so a patch is scored against its own statistics.
+    :meth:`fit` estimates them once from a whole scene and returns an
+    operator holding them as a :class:`Background`; that operator (or one
+    built with ``background=``, e.g. from :meth:`Background.load`) scores any
+    cube against the stored background and estimates nothing, so for a
+    patch ``p`` of a scene ``s``, ``op.fit(s).transform(p)`` is
+    ``op(s)`` on ``p``'s pixels. The estimator settings (``mean_method``,
+    ``cov_method``, ``obs_model``, …) are then unused.
+
     Args:
         gas: Gas label (metadata only). Default ``"CH4"``.
         sensor: Sensor label (metadata only). Default ``"EMIT"``.
@@ -1559,6 +1569,11 @@ class ColumnEnhancement(Operator):
         rank: Rank for ``"lowrank"`` (default 10 when ``None``).
         tikhonov: Floor for ``"lowrank"`` (default ``1e-3`` when ``None``).
         axis: Position of the band axis. Default ``-3``.
+        background: A stored background to score against; estimated from
+            each cube when ``None``.
+
+    Attributes:
+        background_: The stored background, or ``None``.
     """
 
     backends: ClassVar[tuple[str, ...] | None] = ("numpy",)
@@ -1578,6 +1593,7 @@ class ColumnEnhancement(Operator):
         rank: int | None = None,
         tikhonov: float | None = None,
         axis: int = -3,
+        background: Background | None = None,
     ) -> None:
         self.gas = gas
         self.sensor = sensor
@@ -1593,17 +1609,22 @@ class ColumnEnhancement(Operator):
         self.rank = rank
         self.tikhonov = tikhonov
         self.axis = axis
+        background = reject_config_summary(background, "background")
+        if background is not None and not isinstance(background, Background):
+            raise ArgumentTypeError(
+                f"background must be a Background, got {type(background).__name__}"
+            )
+        self.background_ = background
 
     @_float64
-    def _apply(self, gt: Carrier) -> ScoreMap:
+    def _estimate_background(self, gt: Carrier) -> Background:
+        """μ, Σ and t from the valid pixels of ``gt``, with today's estimators."""
         mean = EstimateMean(method=self.mean_method, axis=self.axis)(gt)
         samples, _, _ = _samples(gt, self.axis, type(self).__name__)
+        rank = LOWRANK_RANK if self.rank is None else self.rank
+        tikhonov = LOWRANK_TIKHONOV if self.tikhonov is None else self.tikhonov
         cov_op = _estimate_cov(
-            samples,
-            mean,
-            self.cov_method,
-            rank=LOWRANK_RANK if self.rank is None else self.rank,
-            tikhonov=LOWRANK_TIKHONOV if self.tikhonov is None else self.tikhonov,
+            samples, mean, self.cov_method, rank=rank, tikhonov=tikhonov
         )
         if self.obs_model is None:
             target = np.ones_like(mean)
@@ -1616,12 +1637,78 @@ class ColumnEnhancement(Operator):
                 axis=self.axis,
                 fd_step=self.fd_step,
             )(gt)
-        return MatchedFilter(mean=mean, cov_op=cov_op, target=target, axis=self.axis)(
-            gt
+        method: dict[str, Any] = {
+            "mean_method": self.mean_method,
+            "cov_method": self.cov_method,
+        }
+        if self.cov_method == "lowrank":
+            method |= {"rank": rank, "tikhonov": tikhonov}
+        return Background(
+            mean=mean, cov=_stored_cov(cov_op), target=target, method=method
         )
 
+    def fit(self, scene: Carrier) -> ColumnEnhancement:
+        """Estimate the background once from the valid pixels of a whole scene.
+
+        Args:
+            scene: The scene's cube (or a ``(T, C, H, W)`` stack, fitted over
+                every frame).
+
+        Returns:
+            A copy of this operator holding the scene's :class:`Background`;
+            this operator is not changed.
+        """
+        fitted = copy.copy(self)
+        fitted.background_ = self._estimate_background(scene)
+        return fitted
+
+    def background(self) -> Background:
+        """The stored background, to save next to the scene's patches.
+
+        Raises:
+            ParameterError: If the operator holds no background (neither
+                fitted nor given).
+        """
+        if self.background_ is None:
+            raise ParameterError(
+                "ColumnEnhancement holds no background: call fit(scene) or "
+                "pass background="
+            )
+        return self.background_
+
+    def transform(self, cube: Carrier) -> ScoreMap:
+        """Score ``cube`` against the stored background.
+
+        Raises:
+            ParameterError: If the operator holds no background.
+            ShapeError: If the cube's band count differs from the background's.
+        """
+        return self._score(cube, self.background())
+
+    @_float64
+    def _score(self, gt: Carrier, background: Background) -> ScoreMap:
+        _check_band_axis(gt, self.axis, type(self).__name__)
+        n_bands = np.shape(gt)[self.axis]
+        if n_bands != background.mean.shape[0]:
+            raise ShapeError(
+                f"ColumnEnhancement: the cube has {n_bands} bands, the "
+                f"background {background.mean.shape[0]} (axis={self.axis})."
+            )
+        return MatchedFilter(
+            mean=background.mean,
+            cov_op=background.operator(),
+            target=background.target,
+            axis=self.axis,
+        )(gt)
+
+    def _apply(self, gt: Carrier) -> ScoreMap:
+        background = self.background_
+        if background is None:
+            background = self._estimate_background(gt)
+        return self._score(gt, background)
+
     def get_config(self) -> dict[str, Any]:
-        return {
+        config = {
             "gas": self.gas,
             "sensor": self.sensor,
             # A callable has no config form: the summary makes from_state
@@ -1641,16 +1728,26 @@ class ColumnEnhancement(Operator):
             "tikhonov": self.tikhonov,
             "axis": self.axis,
         }
+        # Only when set, so an operator without one keeps its config and hash;
+        # the summary, like obs_model's, makes from_state refuse the reload.
+        if self.background_ is not None:
+            config["background"] = {"digest": self.background_.digest()}
+        return config
 
     def fingerprint(self) -> dict[str, str]:
-        """The digest of ``obs_model``, which ``get_config`` records by name only.
+        """Digests of ``obs_model`` and the stored background.
 
-        ``{}`` without an ``obs_model`` (the uniform target, all in the
-        config); otherwise as :meth:`LinearTargetFromObs.fingerprint`.
+        ``obs_model`` as :meth:`LinearTargetFromObs.fingerprint` (left out
+        without one: the uniform target is all in the config), and the
+        stored background by :meth:`Background.digest`, so a new background
+        changes ``pipeline_hash``. ``{}`` with neither.
         """
-        if self.obs_model is None:
-            return {}
-        return {"obs_model": model_digest(self.obs_model)}
+        out: dict[str, str] = {}
+        if self.obs_model is not None:
+            out["obs_model"] = model_digest(self.obs_model)
+        if self.background_ is not None:
+            out["background"] = self.background_.digest()
+        return out
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -1685,6 +1782,26 @@ def _estimate_cov(
     if method in ("ledoit_wolf", "oas"):
         return estimate_cov_shrunk(samples, mean=mean, method=method)  # type: ignore[arg-type]
     raise ParameterError(f"MatchedFilter: unknown cov_method {method!r}")
+
+
+def _stored_cov(cov_op: CovLike) -> CovMatrix | LowRankCov:
+    """An estimator's covariance as the arrays a :class:`Background` stores."""
+    if isinstance(cov_op, gaussx_linalg.LowRankUpdate):
+        return LowRankCov(
+            floor=np.asarray(cov_op.base.diagonal),
+            factors=np.asarray(cov_op.U),
+            eigenvalues=np.asarray(cov_op.d),
+        )
+    if isinstance(cov_op, lx.DiagonalLinearOperator):
+        n_bands = cov_op.diagonal.shape[0]
+        return LowRankCov(
+            floor=np.asarray(cov_op.diagonal),
+            factors=np.zeros((n_bands, 0)),
+            eigenvalues=np.zeros(0),
+        )
+    if isinstance(cov_op, lx.AbstractLinearOperator):
+        return np.asarray(cov_op.as_matrix())
+    return np.asarray(cov_op, dtype=float)
 
 
 def _array_config(value: Float[np.ndarray, "*shape"] | None) -> Any:
