@@ -105,7 +105,7 @@ Run through the checklist below. `docs/api/spectroscopy.md` already has a `## op
 - [ ] Arrays are Equinox leaves, never `eqx.field(static=True)`.
 - [ ] Iterative solves (an `optimistix` or `lineax` solve, a Newton step) stay in their valid domain: parametrise so no step can leave it (`band_brightness_temperature` solves in `ln T`) and say what happens outside.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
-- [ ] `make capabilities` (regenerates `docs/api/capabilities.md`; `tests/test_capabilities.py` checks it is current and that no name is bound to two objects).
+- [ ] `uv run poe capabilities` (regenerates `docs/api/capabilities.md`; `tests/test_capabilities.py` checks it is current and that no name is bound to two objects).
 - [ ] The docs API page: the module's `:::` block in `docs/api/<subpackage>.md` and the row in `docs/api/index.md`; `docs/llms.txt` and the module table in `AGENTS.md` when the headline usage changes.
-- [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `make typecheck`, `uv run pytest --no-cov tests/<your tests>`, `make docs-api`.
+- [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/<your tests>`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.

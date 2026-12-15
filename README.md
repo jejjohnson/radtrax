@@ -187,10 +187,10 @@ filter's backgrounds. The extras add the rest:
 ## Develop
 
 ```bash
-make install     # uv sync --all-groups + pre-commit hooks
-make test        # the unit tier: tests + doctests (float64 on)
-make lint typecheck
-make docs        # MyST prose + MkDocs API reference into public/
+uv run poe install     # uv sync --all-groups + pre-commit hooks
+uv run poe test        # the unit tier: tests + doctests (float64 on)
+uv run poe lint typecheck
+uv run poe docs        # MyST prose + Zensical API reference into public/
 ```
 
 The rules for contributors and coding agents are in [`AGENTS.md`](https://github.com/jejjohnson/radtrax/blob/main/AGENTS.md);

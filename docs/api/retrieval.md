@@ -1,6 +1,6 @@
 # Matched filter
 
-The one matched-filter core: background estimators (empirical, shrunk, low-rank, cluster, streaming), the kernel on gaussx operators, targets from the observation model, and xarray I/O. Theory: [matched filter](../../matched-filter/).
+The one matched-filter core: background estimators (empirical, shrunk, low-rank, cluster, streaming), the kernel on gaussx operators, targets from the observation model, and xarray I/O. Theory: [matched filter](../matched-filter/).
 
 ::: radtrax.retrieval.matched_filter
     options:
@@ -70,7 +70,7 @@ The score recovered per unit of true enhancement at each pixel, with the albedo 
 
 # 3D-Var
 
-Variational methane retrieval: the radiance observation operator, background covariances, control transforms, solvers and diagnostics. Theory: [3D-Var](../../var3d/).
+Variational methane retrieval: the radiance observation operator, background covariances, control transforms, solvers and diagnostics. Theory: [3D-Var](../var3d/).
 
 ::: radtrax.retrieval.var3d
     options:
@@ -140,7 +140,7 @@ A band observable `g(m[, h], ΔΩ)` (one band's `τ₁₂`, or `τ₁₂ − τ�
 
 # The absorption-shape test
 
-A plume-agnostic retrieval: given two sets of pixels, does the ratio of their paired mean radiances have the shape of a gas's transmittance? One-to-one pairs on bands the gas does not absorb, the ratio spectrum, its fit to the forward model's transmittance, the fitted column `ΔX̂` and the misfit `D_norm` (Xiang et al. 2024). `plumax.vetting` runs it on plume candidates. Theory: [the absorption-shape test](../../absorption-test/).
+A plume-agnostic retrieval: given two sets of pixels, does the ratio of their paired mean radiances have the shape of a gas's transmittance? One-to-one pairs on bands the gas does not absorb, the ratio spectrum, its fit to the forward model's transmittance, the fitted column `ΔX̂` and the misfit `D_norm` (Xiang et al. 2024). `plumax.vetting` runs it on plume candidates. Theory: [the absorption-shape test](../absorption-test/).
 
 ::: radtrax.retrieval.absorption
     options:

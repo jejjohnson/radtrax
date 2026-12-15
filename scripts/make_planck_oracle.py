@@ -33,9 +33,9 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-import cyclopts  # ty: ignore[unresolved-import]  (inline script deps, PEP 723)
+import cyclopts
 import numpy as np
-from loguru import logger  # ty: ignore[unresolved-import]
+from loguru import logger
 
 
 ROOT = Path(__file__).resolve().parents[1]

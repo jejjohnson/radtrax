@@ -58,8 +58,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import cyclopts  # ty: ignore[unresolved-import]  (inline script deps, PEP 723)
-from loguru import logger  # ty: ignore[unresolved-import]
+import cyclopts
+from loguru import logger
 
 
 ROOT = Path(__file__).resolve().parents[1]
