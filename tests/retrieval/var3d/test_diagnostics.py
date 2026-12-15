@@ -274,6 +274,7 @@ def test_dfs_approaches_state_size_in_high_information_limit(obs_model_no_optics
     assert 7.0 < dfs.value < ny * nx + 0.5
 
 
+@pytest.mark.slow
 def test_dfs_nonidentity_background(obs_model_no_optics):
     """DFS agrees between the model-space and whitened paths for B ≠ I.
 

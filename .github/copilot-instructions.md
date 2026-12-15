@@ -26,13 +26,13 @@ The rules for every project:
 
 - Every docstring `Examples:` block runs (`--doctest-modules`): the expected
   output must be what the code prints.
-- Before committing, from the repo root: `make test`,
+- Before committing, from the repo root: `make test`, `make test-docs`,
   `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`,
   `make typecheck`; `make capabilities` after a public API change. Lint the
   whole repo, never a subdirectory.
 - When you suggest a change, propose the code; when you fix a bug, add the
   test that reproduces it. Don't nitpick what ruff and the formatter handle.
-- Partial test runs need `--no-cov` (the 90 % coverage gate fails a subset).
+- Coverage runs only in `make test-cov` and in CI (the 88 % gate fails a subset), so run part of the suite with plain pytest.
 - Never push or merge to `main` unless told to; never replace an existing PR
   description, only append to it.
 - Step-by-step recipes (guide page or notebook; pre-PR check; review) are plain Markdown

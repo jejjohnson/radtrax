@@ -236,6 +236,7 @@ unresolved-reference = "ignore"
 invalid-argument-type = "ignore"
 
 [tool.pytest.ini_options]
+xfail_strict = true
 # `src/radtrax` is a testpath so that --doctest-modules collects the
 # ``Examples:`` blocks in every Google-style docstring. They are executable
 # documentation: if an example in the docs goes stale, CI fails.
@@ -243,16 +244,17 @@ testpaths = ["tests", "src/radtrax"]
 # Test tiers (see "Test tiers" in AGENTS.md). CI runs every tier.
 strict_markers = true
 markers = [
-    "slow: takes over ~1 s; deselect with -m 'not slow'",
-    "integration: end-to-end workflows, optional dependencies, external tools",
+    "docs: reads a README, a docs page, a notebook or a skill card",
+    "slow: correct but over the 5 s unit budget; runs after the merge",
+    "integration: an end-to-end workflow, or several stack libraries together; runs after the merge",
+    "validation: compares with a reference outside the repository; runs weekly",
 ]
-addopts = """\
-    --doctest-modules \
-    --jaxtyping-packages=radtrax,beartype.beartype \
-    --cov=src/radtrax \
-    --cov-report=term-missing \
-    --cov-report=xml:coverage.xml\
-"""
+addopts = "--doctest-modules --jaxtyping-packages=radtrax,beartype.beartype"
+
+# What this repository's CI does differently from the rest of the stack; the
+# options are listed in .github/scripts/ci.py.
+[tool.geostack.ci]
+sync = ["--group", "dev"]
 
 [tool.coverage.run]
 source = ["src/radtrax"]
@@ -260,7 +262,7 @@ omit = ["tests/*"]
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 90
+fail_under = 88
 exclude_also = [
     "if TYPE_CHECKING:",
     "raise NotImplementedError",

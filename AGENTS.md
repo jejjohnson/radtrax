@@ -230,14 +230,14 @@ docstring before changing what it checks.
 |---|---|
 | `tests/test_public_api.py` | `__all__` sorted, unique and importable; `SUBMODULES` is exactly the set of modules and `SUBPACKAGES` the set of subpackages; each declares a docstring and a sorted `__all__`; the `py.typed` marker ships; `__version__` is dotted |
 | `lint-imports` (`make lint`, `lint.yml`) | radtrax never imports plumax |
-| `scripts/check_base_install.py` (`base-install.yml`) | Gate P5: a fresh `uv pip install .` holds no georeader, geotoolz or plumax, and every radtrax module imports without the extras |
+| `scripts/check_base_install.py` (`environments.yml`) | Gate P5: a fresh `uv pip install .` holds no georeader, geotoolz or plumax, and every radtrax module imports without the extras |
 | `tests/test_capabilities.py` | `docs/api/capabilities.md` is current; no name is bound to two different objects |
 | `tests/conftest.py` | Float64 is on for the whole suite |
 | `--doctest-modules` on `src/radtrax` (`addopts`) | Every docstring `Examples:` block runs and prints what it says |
 | `tests/test_exceptions.py` | The hierarchy: every error is a `RadtraxError` |
 | `tests/test_gradcheck.py` | The gradient-check harness rejects a 1 % wrong derivative, including on an entry 1e-4 of the Jacobian's scale, and accepts correct ones |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
-| `[tool.coverage.report] fail_under = 90` | Coverage of `src/radtrax` in every coverage-enabled run (CI, `make test-cov`) |
+| `[tool.coverage.report] fail_under = 88` | Coverage of `src/radtrax` in the unit tier in CI, and in `make test-cov` |
 | `strict_markers = true` | Only the registered tier markers (`slow`, `integration`) exist |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo), format, types on `src/radtrax` and `scripts` |
 
@@ -278,8 +278,11 @@ Always run Python tools through `uv run` (never the system Python); `git`,
 
 ```bash
 make install              # uv sync --all-groups + pre-commit hooks
-make test                 # every test + doctests, no coverage (fast)
-make test-cov             # the same with coverage and the 90 % gate (what CI runs)
+make test                 # the unit tier: unmarked tests and doctests, no coverage
+make test-docs            # the tests that read a README, a page or a notebook
+make test-extended        # the slow and integration tests (CI runs them after the merge)
+make test-all             # every tier
+make test-cov             # every test with coverage and the 88 % gate
 make lint                 # ruff check .   (entire repo)
 make format               # ruff format . && ruff check --fix .
 make typecheck            # ty check src/radtrax scripts (what CI runs)
@@ -292,28 +295,30 @@ make precommit            # every pre-commit hook on every file
 make build                # wheel + sdist into dist/
 ```
 
-`addopts` turns coverage on, and a partial run never reaches the 90 % gate,
-so pass `--no-cov` when running part of the suite:
+Coverage runs only in `make test-cov` and in CI, and a partial run with coverage never reaches the 88 % gate, so run part of the suite with plain pytest:
 
 ```bash
-uv run pytest --no-cov tests/test_exceptions.py -v
+uv run pytest tests/test_exceptions.py -v
 ```
 
 ### Test tiers
 
-The markers are registered in `pyproject.toml` (`strict_markers = true`):
+The tiers, their names and the workflows are the same in every repository of the stack; the rules are in geostack's [testing strategy](https://github.com/jejjohnson/geostack/blob/main/docs/design/testing_strategy.md). The markers are registered in `pyproject.toml` (`strict_markers = true`).
 
-- **Unmarked (fast):** unit tests and doctests, each well under a second.
-- **`@pytest.mark.slow`:** a test over ~1 s (a large sweep, a long fit). For
-  a parametrised test, mark only the expensive cases
-  (`pytest.param(..., marks=pytest.mark.slow)`).
-- **`@pytest.mark.integration`:** end-to-end workflows, optional
-  dependencies, external tools.
+- **Unmarked (unit):** offline, deterministic, at most 5 s. The job summary lists every test over that, and CI fails one that takes over 10 s in a file the pull request changes. The margin is for slow runners and for compilation, which the first test to need a function pays for.
+- **`@pytest.mark.docs`:** reads a README, a docs page, a notebook or a skill card. A docs-only pull request runs only these, so CI fails an unmarked test that opens such a file.
+- **`@pytest.mark.slow`:** correct but over 5 s (a large sweep, a long fit). Make it smaller first. For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
+- **`@pytest.mark.integration`:** an end-to-end workflow, an optional dependency or external tool, or several stack libraries together.
+- **`@pytest.mark.validation`:** compares with a reference outside the repository. None here yet.
 
-CI ("Tests", `ci.yml`) runs every tier with coverage on Python 3.12 and 3.13
-(`uv run pytest -v`). Select the fast tier with
-`uv run pytest -m "not slow and not integration"`; when the slow tiers grow,
-give them a CI job of their own rather than dropping them.
+| Event | Tiers |
+|---|---|
+| Pull request | unit and docs, by what changed |
+| Pull request with the `ci:full` label | slow and integration too |
+| Push to main, or `gh workflow run ci.yml --ref <branch>` | unit, docs, slow, integration |
+| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python |
+
+Coverage of the unit tier is gated by `fail_under` in `pyproject.toml`. `environments.yml` installs radtrax without extras and checks gate P5. A failure on main files an issue labelled `ci-failure`. `uv run --script .github/scripts/ci.py plan origin/main` shows what a branch would run. What differs from other repositories goes in `[tool.geostack.ci]` in `pyproject.toml`; `ci.yml` and the `ci*.py` scripts are synced from pypackage_template and are never edited here.
 
 ### Tests that assert on random draws
 
@@ -332,7 +337,7 @@ radtrax draws no random numbers yet. When it does, randomness comes from a
 
 All of these must pass, from the repo root:
 
-1. `make test`: zero failures (doctests included).
+1. `make test` and `make test-docs`: zero failures (doctests included).
 2. `uv run --group lint ruff check .`: the **entire** repo, which includes
    `tests/`, `scripts/` and the code cells of `docs/notebooks/*.ipynb`.
    Never lint a subdirectory: `ruff check src/radtrax/` misses errors CI
