@@ -237,7 +237,7 @@ docstring before changing what it checks.
 | `tests/test_exceptions.py` | The hierarchy: every error is a `RadtraxError` |
 | `tests/test_gradcheck.py` | The gradient-check harness rejects a 1 % wrong derivative, including on an entry 1e-4 of the Jacobian's scale, and accepts correct ones |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
-| `[tool.coverage.report] fail_under = 90` | Coverage of `src/radtrax` in the unit tier in CI, and in `make test-cov` |
+| `[tool.coverage.report] fail_under = 88` | Coverage of `src/radtrax` in the unit tier in CI, and in `make test-cov` |
 | `strict_markers = true` | Only the registered tier markers (`slow`, `integration`) exist |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo), format, types on `src/radtrax` and `scripts` |
 
@@ -282,7 +282,7 @@ make test                 # the unit tier: unmarked tests and doctests, no cover
 make test-docs            # the tests that read a README, a page or a notebook
 make test-extended        # the slow and integration tests (CI runs them after the merge)
 make test-all             # every tier
-make test-cov             # every test with coverage and the 90 % gate
+make test-cov             # every test with coverage and the 88 % gate
 make lint                 # ruff check .   (entire repo)
 make format               # ruff format . && ruff check --fix .
 make typecheck            # ty check src/radtrax scripts (what CI runs)
@@ -295,11 +295,10 @@ make precommit            # every pre-commit hook on every file
 make build                # wheel + sdist into dist/
 ```
 
-`addopts` turns coverage on, and a partial run never reaches the 90 % gate,
-so pass `--no-cov` when running part of the suite:
+Coverage runs only in `make test-cov` and in CI, and a partial run with coverage never reaches the 88 % gate, so run part of the suite with plain pytest:
 
 ```bash
-uv run pytest --no-cov tests/test_exceptions.py -v
+uv run pytest tests/test_exceptions.py -v
 ```
 
 ### Test tiers

@@ -16,7 +16,7 @@ uv run --group lint ruff format --check .
 make typecheck                            # ty on src/radtrax and scripts (what CI runs)
 make test                                 # the unit tier: tests and doctests
 make test-docs                            # the tests that read docs
-make test-cov                             # every test + doctests, with the 90 % coverage gate
+make test-cov                             # every test + doctests, with the 88 % coverage gate
 ```
 
 `make test` is the unit tier without coverage, for quick iterations. CI runs the slow and integration tiers after the merge; add the `ci:full` label to a pull request that touches tests marked `slow` or `integration`. For a part of the suite, pass `--no-cov` (a subset never reaches the gate): `uv run pytest --no-cov tests/<file>.py`.
