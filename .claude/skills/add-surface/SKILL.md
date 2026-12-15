@@ -83,7 +83,7 @@ The class goes in the module's sorted `__all__`, then `src/radtrax/surface/__ini
 - [ ] Arrays are Equinox leaves, never `eqx.field(static=True)`.
 - [ ] Iterative solves stay in their valid domain; a series or kernel states the window it is valid on.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
-- [ ] `make capabilities`.
+- [ ] `uv run poe capabilities`.
 - [ ] The docs API page (`docs/api/surface.md`, the `docs/api/index.md` row), `docs/llms.txt` and the `AGENTS.md` module table.
-- [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `make typecheck`, `uv run pytest --no-cov tests/surface`, `make docs-api`.
+- [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/surface`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.
