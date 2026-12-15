@@ -2597,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "radtrax"
-version = "0.2.3"
+version = "0.2.4"
 source = { editable = "." }
 dependencies = [
     { name = "argminax" },

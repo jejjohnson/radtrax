@@ -188,7 +188,7 @@ filter's backgrounds. The extras add the rest:
 
 ```bash
 make install     # uv sync --all-groups + pre-commit hooks
-make test        # tests + doctests (float64 on)
+make test        # the unit tier: tests + doctests (float64 on)
 make lint typecheck
 make docs        # MyST prose + MkDocs API reference into public/
 ```
