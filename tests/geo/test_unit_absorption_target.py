@@ -58,7 +58,7 @@ def _scene(
 
     For ``ln y`` the albedo is uniform in [0.1, 0.4], an additive ``ln A``
     the background covariance learns. For ``y`` it is 0.25 everywhere: a
-    radiance-space target ``μ ⊙ t`` scales with each pixel's brightness, so
+    radiance-space target ``μ_y ⊙ a`` scales with each pixel's brightness, so
     an albedo varying across the plume would scale its score with it.
     """
     rng = np.random.default_rng(seed)

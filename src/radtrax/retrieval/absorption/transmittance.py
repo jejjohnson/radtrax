@@ -66,7 +66,7 @@ def transmittance_table(
 
     with ``y`` the model's band values for a unit Lambertian albedo, ``ΔX``
     added by :meth:`~radtrax.atmosphere.AtmosphericState.add_column` with
-    weights ``e`` from ``profile``, and ``ε_b = −t_b`` from
+    weights ``e`` from ``profile``, and ``ε_b = −a_b`` from
     :func:`radtrax.unit_absorption_target`. Beer–Lambert radiance is linear
     in a Lambertian albedo, so the albedo cancels in the ratio exactly per
     wavenumber, and after band integration to the extent the albedo is flat
@@ -143,7 +143,7 @@ def transmittance_table(
     _check_delta_grid(delta)
     surface = Lambertian(1.0)
     if linear:
-        # t = ∂ ln y / ∂ΔX |₀ = −ε;  E^lin = exp(ΔX t)                     (D, B)
+        # a = ∂ ln y / ∂ΔX |₀ = −ε;  E^lin = exp(ΔX a)                     (D, B)
         t = unit_absorption_target(
             model, state, surface, geometry, gas=gas, profile=profile
         )

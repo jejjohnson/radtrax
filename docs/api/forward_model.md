@@ -4,7 +4,7 @@ v0's layered forward model, `ForwardModel`: an `AtmosphericState` through an
 `OpacityProvider`, an `RTSolver` (with a `Surface` and a `ViewingGeometry`)
 and an `Instrument`, to one value per band. Built on it,
 `unit_absorption_target` (in `radtrax.retrieval.matched_filter`) is the
-matched-filter target `t = ∂ ln y / ∂ΔX` for a scene, by one forward-mode
+matched-filter target, the unit absorption spectrum `a = ∂ ln y / ∂ΔX`, for a scene, by one forward-mode
 derivative. Both are importable from the top level.
 
 A swath's Jacobians are `eqx.filter_vmap` of a per-pixel `jax.jacrev`:

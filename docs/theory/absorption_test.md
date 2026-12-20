@@ -12,7 +12,7 @@ A matched filter scores each pixel by one projection of its spectrum onto methan
 
 The test knows nothing of plumes. Which pixels form the two sets, and what to decide from the scores, is the caller's: `plumax.vetting` takes a candidate's strongest pixels as the in-pixels and a background pool around it as the out-pixels.
 
-The test is more selective than the matched filter because it tests the shape of the absorption across a window of bands, where the matched filter tests one projection. That projection is the [matched filter](matched_filter.md)'s $\hat\alpha(\vect{y}) = \frac{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} (\vect{y} - \gvect{\mu}_y)}{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \mat{J}_h}$, with $\mat{J}_h$ its target (for methane $\gvect{\mu}_y \odot \vect{t}$, negative where the gas absorbs). A surface whose spectrum departs from the background mean by $\vect{d}$ scores $\frac{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \vect{d}}{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \mat{J}_h}$, whatever the shape of $\vect{d}$, so a carbonate's dip that overlaps methane's band scores positive. Many spectra with different shapes give the same score, because the filter keeps one number from the $B$ bands it sees. The absorption-shape test keeps the shape: it builds the in-pixels' absorption spectrum band by band and asks whether all of it agrees with methane.
+The test is more selective than the matched filter because it tests the shape of the absorption across a window of bands, where the matched filter tests one projection. That projection is the [matched filter](matched_filter.md)'s $\hat\alpha(\vect{y}) = \frac{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} (\vect{y} - \gvect{\mu}_y)}{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \mat{J}_h}$, with $\mat{J}_h$ its target (for methane $\gvect{\mu}_y \odot \vect{a}$, negative where the gas absorbs). A surface whose spectrum departs from the background mean by $\vect{d}$ scores $\frac{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \vect{d}}{\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \mat{J}_h}$, whatever the shape of $\vect{d}$, so a carbonate's dip that overlaps methane's band scores positive. Many spectra with different shapes give the same score, because the filter keeps one number from the $B$ bands it sees. The absorption-shape test keeps the shape: it builds the in-pixels' absorption spectrum band by band and asks whether all of it agrees with methane.
 
 [^xiang2024]: Xiang, C., et al. (2024). A novel spectroscopic method for vetting methane point sources. AGU Fall Meeting, abstract A21K-1903.
 
@@ -33,7 +33,7 @@ The test is more selective than the matched filter because it tests the shape of
 | $m$ | two-way air mass | scalar | - |
 | $\Delta X$ | column enhancement | scalar | mol/m² (or ppm·m) |
 | $E(\lambda; \Delta X)$, $E_b(\Delta X)$ | band transmittance of the enhancement along the two-way path | scalar per band | - |
-| $t_b$, $\vect{t}$ | weak-absorption slope $\partial \ln y_b / \partial \Delta X$ at 0, the matched filter's target; negative where the gas absorbs | scalar, $\mathbb{R}^B$ | m²/mol |
+| $a_b$, $\vect{a}$ | weak-absorption slope $\partial \ln y_b / \partial \Delta X$ at 0, the matched filter's target; negative where the gas absorbs | scalar, $\mathbb{R}^B$ | m²/mol |
 | $\sigma(\nu)$ | the gas's cross-section at the enhancement's layer | scalar | m²/mol |
 | $w_b(\nu)$ | band $b$'s weight over wavenumber | scalar | cm |
 | $N$, $n$ | number of kept pairs, pair index | scalar | - |
@@ -97,7 +97,7 @@ $$
 E_b(\Delta X) = \frac{y_b(\vect{x}_{\text{atm}} + \Delta X)}{y_b(\vect{x}_{\text{atm}})}
 $$ (eq-abs-table)
 
-on a grid of $\Delta X$, with the enhancement in the bottom layer by default ([`transmittance_table`](xref:api#radtrax.retrieval.absorption.transmittance_table)). The albedo cancels because Beer–Lambert radiance is linear in it. That holds exactly for radtrax's `BeerLambert` solver, which has no path radiance or multiple scattering, and for an albedo that is constant across each band's response. A reflectance that varies inside one band reweights the wavenumbers the band averages over, which is a small effect when the reflectance is smooth over one band's width. The curve of growth is built in: lines saturate, so a strong enhancement absorbs less per molecule than the weak-absorption slope at 0 predicts. That slope is $t_b = \partial \ln y_b / \partial \Delta X$, the matched filter's target from [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target), negative where the gas absorbs. Fitting with a constant coefficient, $E_b \approx e^{t_b \Delta X}$, biases the column **low**: by 1.4, 2.8 and 7.7 % at 0.05, 0.1 and 0.3 mol/m² on the synthetic spectrum.
+on a grid of $\Delta X$, with the enhancement in the bottom layer by default ([`transmittance_table`](xref:api#radtrax.retrieval.absorption.transmittance_table)). The albedo cancels because Beer–Lambert radiance is linear in it. That holds exactly for radtrax's `BeerLambert` solver, which has no path radiance or multiple scattering, and for an albedo that is constant across each band's response. A reflectance that varies inside one band reweights the wavenumbers the band averages over, which is a small effect when the reflectance is smooth over one band's width. The curve of growth is built in: lines saturate, so a strong enhancement absorbs less per molecule than the weak-absorption slope at 0 predicts. That slope is $a_b = \partial \ln y_b / \partial \Delta X$, the matched filter's target from [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target), negative where the gas absorbs. Fitting with a constant coefficient, $E_b \approx e^{a_b \Delta X}$, biases the column **low**: by 1.4, 2.8 and 7.7 % at 0.05, 0.1 and 0.3 mol/m² on the synthetic spectrum.
 
 :::{dropdown} Derivation: why a constant coefficient biases the column low
 Band $b$ averages the wavenumbers $\nu$ of its response with a weight $w_b(\nu) \ge 0$, normalised so that $\int w_b(\nu) \mathrm{d}\nu = 1$, that combines the response, the solar irradiance and the ambient transmittance. With $\sigma(\nu)$ methane's cross-section in m²/mol at the enhancement's layer,
@@ -107,16 +107,16 @@ E_b(\Delta X) = \int w_b(\nu) e^{-m \sigma(\nu) \Delta X} \mathrm{d}\nu
 $$ (eq-abs-band-transmittance)
 
 $$
-t_b = \left.\frac{\mathrm{d} \ln E_b}{\mathrm{d} \Delta X}\right\vert_{\Delta X = 0} = -m \int w_b(\nu) \sigma(\nu) \mathrm{d}\nu
+a_b = \left.\frac{\mathrm{d} \ln E_b}{\mathrm{d} \Delta X}\right\vert_{\Delta X = 0} = -m \int w_b(\nu) \sigma(\nu) \mathrm{d}\nu
 $$
 
 The exponential is convex, so Jensen's inequality gives
 
 $$
-E_b(\Delta X) \ge \exp\left(-m \Delta X \int w_b(\nu) \sigma(\nu) \mathrm{d}\nu\right) = e^{t_b \Delta X}
+E_b(\Delta X) \ge \exp\left(-m \Delta X \int w_b(\nu) \sigma(\nu) \mathrm{d}\nu\right) = e^{a_b \Delta X}
 $$ (eq-abs-jensen)
 
-with equality only if $\sigma$ is constant across the band. Physically, the line cores saturate first: once $e^{-m\sigma\Delta X} \approx 0$ at a line's centre, more methane removes no more light there, and the band darkens only through the line wings. A model $e^{t_b \Delta X}$ predicts more absorption than there is for every $\Delta X > 0$, so it reaches the observed transmittance with a smaller column, and the deficit grows with the enhancement's strength.
+with equality only if $\sigma$ is constant across the band. Physically, the line cores saturate first: once $e^{-m\sigma\Delta X} \approx 0$ at a line's centre, more methane removes no more light there, and the band darkens only through the line wings. A model $e^{a_b \Delta X}$ predicts more absorption than there is for every $\Delta X > 0$, so it reaches the observed transmittance with a smaller column, and the deficit grows with the enhancement's strength.
 
 Taking logarithms does not remove the effect. $\ln E_b(\Delta X)$ is the cumulant generating function of $m\sigma$ under the weight $w_b$, evaluated at $-\Delta X$. That function is convex, and it is linear only when $\sigma$ is constant across the band. A model that is linear in $\Delta X$ in log-radiance, such as the matched filter on $\ln L$, has the same low bias for strong enhancements; this is also why the lognormal matched filter's "uniformly most powerful" property ([Beyond Gaussian clutter](clutter_models.md)) holds per wavenumber but not per band.
 :::
@@ -178,25 +178,25 @@ Least squares is the maximum-likelihood fit when the errors in $R$ are independe
 :::
 
 :::{dropdown} How much of methane's shape the continuum leaves
-Linearise for a weak enhancement in log space, where the continuum is additive: $\ln \vect{r} \approx \gmat{\Phi} \vect{c}_{\ln} + \vect{t} \Delta X + \gvect{\varepsilon}$, treating $\ln P$ as lying in the span of $\gmat{\Phi}$ with coefficients $\vect{c}_{\ln} \in \mathbb{R}^K$, taking $\vect{t} \in \mathbb{R}^B$ as the weak-absorption slopes $t_b$ at the window's bands and $\gvect{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma_\varepsilon^2 \mat{I})$. Profiling out $\vect{c}_{\ln}$ (the Frisch–Waugh–Lovell theorem) leaves
+Linearise for a weak enhancement in log space, where the continuum is additive: $\ln \vect{r} \approx \gmat{\Phi} \vect{c}_{\ln} + \vect{a} \Delta X + \gvect{\varepsilon}$, treating $\ln P$ as lying in the span of $\gmat{\Phi}$ with coefficients $\vect{c}_{\ln} \in \mathbb{R}^K$, taking $\vect{a} \in \mathbb{R}^B$ as the weak-absorption slopes $a_b$ at the window's bands and $\gvect{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma_\varepsilon^2 \mat{I})$. Profiling out $\vect{c}_{\ln}$ (the Frisch–Waugh–Lovell theorem) leaves
 
 $$
-\widehat{\Delta X} = \frac{\vect{t}_\perp^\top \ln \vect{r}}{\vect{t}_\perp^\top \vect{t}_\perp}
+\widehat{\Delta X} = \frac{\vect{a}_\perp^\top \ln \vect{r}}{\vect{a}_\perp^\top \vect{a}_\perp}
 $$ (eq-abs-identifiability)
 
 $$
-\mathbb{V}[\widehat{\Delta X}] = \frac{\sigma_\varepsilon^2}{\Vert \vect{t}_\perp \Vert_2^2}
+\mathbb{V}[\widehat{\Delta X}] = \frac{\sigma_\varepsilon^2}{\Vert \vect{a}_\perp \Vert_2^2}
 $$
 
 $$
-\vect{t}_\perp = (\mat{I} - \Pi_{\gmat{\Phi}}) \vect{t}
+\vect{a}_\perp = (\mat{I} - \Pi_{\gmat{\Phi}}) \vect{a}
 $$
 
-Only the part of methane's band shape that a polynomial of degree $K - 1$ cannot reproduce informs $\widehat{\Delta X}$. Each added degree removes another direction from $\vect{t}_\perp$ and inflates the variance; with $K = B$ the continuum fits anything, and $\Delta X$ is not identifiable. This is the sense in which eleven continuum terms on 46 bands leave little of methane's shape to score ({ref}`sec-abs-departures`).
+Only the part of methane's band shape that a polynomial of degree $K - 1$ cannot reproduce informs $\widehat{\Delta X}$. Each added degree removes another direction from $\vect{a}_\perp$ and inflates the variance; with $K = B$ the continuum fits anything, and $\Delta X$ is not identifiable. This is the sense in which eleven continuum terms on 46 bands leave little of methane's shape to score ({ref}`sec-abs-departures`).
 
-The basis does not change this. Legendre polynomials and monomials of the same degree span the same space, so they give the same $\vect{t}_\perp$ and, in exact arithmetic, the same fit. What the Legendre basis changes is conditioning: monomials of $\lambda$ near 2300 nm are nearly collinear, and the least-squares solve loses digits to that.
+The basis does not change this. Legendre polynomials and monomials of the same degree span the same space, so they give the same $\vect{a}_\perp$ and, in exact arithmetic, the same fit. What the Legendre basis changes is conditioning: monomials of $\lambda$ near 2300 nm are nearly collinear, and the least-squares solve loses digits to that.
 
-The same algebra says what the test can reject. A confounder that adds $\vect{d}$ to $\ln \vect{r}$ shifts $\widehat{\Delta X}$ by $\vect{t}_\perp^\top \vect{d} / \Vert \vect{t}_\perp \Vert_2^2$ and leaves the rest of $(\mat{I} - \Pi_{\gmat{\Phi}}) \vect{d}$ in the residual. The test rejects a confounder only to the extent that its shape, once the continuum is removed, differs from methane's.
+The same algebra says what the test can reject. A confounder that adds $\vect{d}$ to $\ln \vect{r}$ shifts $\widehat{\Delta X}$ by $\vect{a}_\perp^\top \vect{d} / \Vert \vect{a}_\perp \Vert_2^2$ and leaves the rest of $(\mat{I} - \Pi_{\gmat{\Phi}}) \vect{d}$ in the residual. The test rejects a confounder only to the extent that its shape, once the continuum is removed, differs from methane's.
 :::
 
 :::{dropdown} What $D_{\text{norm}}$ measures

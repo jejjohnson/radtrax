@@ -70,7 +70,7 @@ def exact(model: ForwardModel, state: AtmosphericState) -> jax.Array:
 
 @pytest.fixture(scope="module")
 def eps(model: ForwardModel, state: AtmosphericState) -> jax.Array:
-    """ε_b = −∂ ln y_b / ∂ΔX at 0 [m²/mol], the matched filter's −t."""
+    """ε_b = −∂ ln y_b / ∂ΔX at 0 [m²/mol], the unit absorption −a."""
     return -unit_absorption_target(model, state, Lambertian(1.0), GEOMETRY)
 
 

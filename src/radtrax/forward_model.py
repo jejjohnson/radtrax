@@ -15,7 +15,7 @@ of the model, and a swath is ``eqx.filter_vmap`` of that per-pixel Jacobian
 
 :func:`radtrax.unit_absorption_target` (in
 :mod:`radtrax.retrieval.matched_filter`) is v0's deliverable built on it:
-the matched-filter target ``t = ∂ ln y / ∂ΔX`` for a scene.
+the matched-filter target, the unit absorption spectrum ``a = ∂ ln y / ∂ΔX``, for a scene.
 
 Shapes: ``L`` layers, ``G`` wavenumbers, ``B`` bands.
 """

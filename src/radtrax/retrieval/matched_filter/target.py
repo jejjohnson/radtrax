@@ -1,6 +1,6 @@
 """Target signature construction from the radiance forward model.
 
-The matched-filter target ``t(ν)`` is the spectral signature that a unit
+The matched-filter target ``J_h(ν)`` is the spectral signature that a unit
 plume enhancement would leave in the observed radiance. Because we already
 have a JAX :class:`radtrax.retrieval.var3d.RadianceObservationModel`,
 we do *not* reimplement the Beer–Lambert derivation from scratch (1379 lines
@@ -15,7 +15,7 @@ in the original snippet). Instead:
   score becomes scale-invariant to that choice.
 
 - **Unit-absorption target** :func:`unit_absorption_target` is
-  ``∂ ln y / ∂ΔX`` per pixel on the layered :class:`radtrax.ForwardModel`
+  ``a = ∂ ln y / ∂ΔX`` per pixel on the layered :class:`radtrax.ForwardModel`
   (radtrax#37): the scene's own target, replacing a MODTRAN table.
 
 Ported from plumax 0.1.2 at 28f257e (``src/plumax/matched_filter/target.py``); the read-out
@@ -222,18 +222,20 @@ def unit_absorption_target(
     gas: str = "CH4",
     profile: Float[ArrayLike, " L"] | None = None,
 ) -> Float[Array, " B"]:
-    """Matched-filter target ``t = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²].
+    """Unit absorption spectrum ``a = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²].
 
     One forward-mode derivative of the band log-radiance with respect to a
     column enhancement ``ΔX`` of ``gas`` spread over the layers by
     ``profile`` (default: the bottom layer, a plume at the surface; see
     :meth:`~radtrax.atmosphere.AtmosphericState.add_column`). The scene
     enters through ``state`` (water vapour, surface pressure, temperature),
-    ``geometry`` and ``surface``, so ``t`` is the scene's own unit
-    absorption spectrum. It is differentiable in all of them.
+    ``geometry`` and ``surface``, so ``a`` is the scene's own unit
+    absorption spectrum, the matched filter's target (Thompson et al. write
+    it ``t``). It is differentiable in all of them.
 
-    Feed it to :func:`apply_image` with a cube of ``ln y``, or as ``μ ⊙ t``
-    with a cube of ``y`` and background mean ``μ`` (``∂y/∂ΔX = y t``).
+    Feed it to :func:`apply_image` as the Jacobian ``J_h = a`` with a cube of
+    ``ln y``, or as ``J_h = μ_y ⊙ a`` with a cube of ``y`` and background mean
+    ``μ_y`` (``∂y/∂ΔX = y ⊙ a``).
     :func:`linear_target_from_obs` and :func:`nonlinear_target_from_obs`
     are the targets of the single-slab
     :class:`~radtrax.retrieval.var3d.RadianceObservationModel` (2-D fields,
@@ -249,7 +251,7 @@ def unit_absorption_target(
         profile: Relative weight of the plume per layer, ``(L,)``.
 
     Returns:
-        ``t``, one value per band [1/(mol/m²)]; negative where the gas
+        ``a``, one value per band [1/(mol/m²)]; negative where the gas
         absorbs.
     """
 
