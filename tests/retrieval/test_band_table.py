@@ -104,7 +104,7 @@ def test_a_concrete_grid_is_checked_under_jit() -> None:
 
 @pytest.mark.slow
 def test_from_the_forward_model(voigt_table: xr.Dataset) -> None:
-    """τ_b's slope at ΔX = 0 is −t_b, the unit-absorption target, at the same geometry."""
+    """τ_b's slope at ΔX = 0 is −a_b, the unit-absorption target, at the same geometry."""
     model, atm = v0_model(voigt_table), v0_atmosphere()
     m_amf = float(GEOMETRY.air_mass())
     b = 4

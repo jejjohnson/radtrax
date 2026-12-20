@@ -92,8 +92,8 @@ model: ForwardModel = ForwardModel(opacity, BeerLambert(), instrument)
 y: Float[Array, " B"] = model(atm, surface, geometry)  # E₀ = 1               (B,)
 
 # ── what autodiff gives ──────────────────────────────────────────────────────
-# t_b = ∂ ln y_b / ∂ΔX at ΔX = 0: the matched-filter target [per mol/m²]
-t: Float[Array, " B"] = unit_absorption_target(model, atm, surface, geometry)  # (B,)
+# a_b = ∂ ln y_b / ∂ΔX at ΔX = 0: the unit absorption spectrum, the matched-filter target [per mol/m²]
+a: Float[Array, " B"] = unit_absorption_target(model, atm, surface, geometry)  # (B,)
 
 
 # K_n = ∂y/∂θ |_θₙ for θ = (ΔX [mol/m²], A). The model is an argument, so its

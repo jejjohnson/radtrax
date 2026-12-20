@@ -5,7 +5,7 @@ title: "Beyond Gaussian clutter: the multivariate t, ACE and the lognormal match
 # Beyond Gaussian clutter
 
 :::{important} Status: theory, partly in code
-The log-space matched filter needs no new code: [`apply_image`](xref:api#radtrax.retrieval.matched_filter.apply_image) on $\ln \vect{y}$ with the target $\vect{t}$, and the mean and covariance estimated on the same $\ln \vect{y}$, as [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target) documents. The elliptically contoured and ACE variants, the second-order GLRT on t clutter and the multi-gas detector are recipes on this page; none is a function yet.
+The log-space matched filter needs no new code: [`apply_image`](xref:api#radtrax.retrieval.matched_filter.apply_image) on $\ln \vect{y}$ with the target $\vect{a}$, and the mean and covariance estimated on the same $\ln \vect{y}$, as [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target) documents. The elliptically contoured and ACE variants, the second-order GLRT on t clutter and the multi-gas detector are recipes on this page; none is a function yet.
 :::
 
 The [absorptive-detection page](absorptive_detection.md) derived the detectors of an absorptive plume on Gaussian clutter. Real hyperspectral clutter is not Gaussian: it has fat tails, and its spread is mostly multiplicative, since a surface's albedo scales the whole spectrum. This page keeps the plume physics and changes the background, in two directions. Theiler [^theiler2021] replaces the Gaussian with the multivariate t, an elliptically contoured distribution with fat tails, and gets the adaptive cosine estimator (ACE) as a limit. Schaum [^schaum2021] replaces it with the lognormal, which turns the problem into an additive one in log space, where the matched filter is uniformly most powerful. We derive both, fix one coefficient in the t-distributed GLRT, and say what each optimality claim needs, because on real data neither model is right and the papers' own experiments show it.
@@ -31,13 +31,13 @@ F_\nu^2(\vect{y}) = \frac{\nu - 1}{\nu - 2 + A(\vect{y})}
 $$
 
 $$
-D_\text{ACE}(\vect{y}) = \frac{(\mat{T}\gvect{\mu}_y)^\top \gmat{\Sigma}_y^{-1} (\vect{y} - \gvect{\mu}_y)}{\sqrt{A(\vect{y})}}
+D_\text{ACE}(\vect{y}) = \frac{(\mat{D}_a\gvect{\mu}_y)^\top \gmat{\Sigma}_y^{-1} (\vect{y} - \gvect{\mu}_y)}{\sqrt{A(\vect{y})}}
 $$
 
-On lognormal clutter, $\ln \vect{y} = \ln \vect{y}_\text{bg} + \alpha \vect{t}$ is an additive target on a Gaussian, so the matched filter on log radiance is uniformly most powerful, one test for every plume strength:
+On lognormal clutter, $\ln \vect{y} = \ln \vect{y}_\text{bg} + \alpha \vect{a}$ is an additive target on a Gaussian, so the matched filter on log radiance is uniformly most powerful, one test for every plume strength:
 
 $$
-D_\text{LMF}(\vect{y}) = \frac{\vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y})}{\vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{t}}
+D_\text{LMF}(\vect{y}) = \frac{\vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y})}{\vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{a}}
 $$
 
 The assumptions are 1) Beer–Lambert per band and a background estimated from the scene, as before, 2) multivariate-t clutter for the first family, 3) lognormal clutter for the second, and 4) for several gases, a known spectrum per gas. Practically speaking, which detector wins is decided by the background model, not the plume model. On Theiler's real scenes the ACE and EC variants beat their Gaussian counterparts by large factors, and the simple Tμ-ACE was competitive with the best GLRT. Schaum's UMP property, on the other hand, needs a log-linearity that band integration and additive sensor noise break, so in our running example the log matched filter loses to the plain Tμ filter even on a lognormal-brightness scene.
@@ -57,9 +57,9 @@ A Gaussian background says pixels far from average are **vanishingly rare**, so 
 | $\Theta_\nu$ | $(\nu - 1)\tau / (\nu + B)$ | scalar | m²/mol |
 | $\gvect{\mu}_{\ln y}$, $\gmat{\Sigma}_{\ln y}$ | mean and covariance of $\ln \vect{y}_\text{bg}$ | $\mathbb{R}^{B}$, $\mathbb{R}^{B \times B}$ | none |
 | $G$ | number of gases | scalar | none |
-| $\vect{t}_g$ | unit absorption spectrum of gas $g$ | $\mathbb{R}^{B}$ | m²/mol |
+| $\vect{a}_g$ | unit absorption spectrum of gas $g$ | $\mathbb{R}^{B}$ | m²/mol |
 | $\gvect{\alpha}$ | column enhancements of the $G$ gases | $\mathbb{R}^{G}_{\ge 0}$ | mol/m² |
-| $\mat{S}$ | whitened targets, $\gmat{\Sigma}_{\ln y}^{-1/2} [\vect{t}_1, \ldots, \vect{t}_G]$ | $\mathbb{R}^{B \times G}$ | m²/mol |
+| $\mat{S}$ | whitened targets, $\gmat{\Sigma}_{\ln y}^{-1/2} [\vect{a}_1, \ldots, \vect{a}_G]$ | $\mathbb{R}^{B \times G}$ | m²/mol |
 | $\vect{w}$ | whitened log residual, $\gmat{\Sigma}_{\ln y}^{-1/2} (\ln \vect{y} - \gvect{\mu}_{\ln y})$ | $\mathbb{R}^{B}$ | none |
 
 Logarithms of radiance carry the radiance unit only as an additive constant, which the mean $\gvect{\mu}_{\ln y}$ absorbs, so everything in log space is dimensionless.
@@ -99,17 +99,17 @@ As $\nu \to \infty$, $F_\nu \to 1$ and the matched filter is back. At the other 
 
 ### Step 2 · The absorptive likelihood ratio on t clutter
 
-The change of variables of the [absorptive-detection page](absorptive_detection.md) does not depend on the background model, so the plume-on density is again $p_0(e^{-\alpha \mat{T}} \vect{y}) e^{\alpha \tau}$. Raising the likelihood ratio to the power $-2/(\nu + B)$ (monotone, so the detector does not change), we will have:
+The change of variables of the [absorptive-detection page](absorptive_detection.md) does not depend on the background model, so the plume-on density is again $p_0(e^{-\alpha \mat{D}_a} \vect{y}) e^{\alpha \tau}$. Raising the likelihood ratio to the power $-2/(\nu + B)$ (monotone, so the detector does not change), we will have:
 
 $$
-\mathrm{LR}(\alpha; \vect{y})^{-2/(\nu + B)} = \left(1 + \frac{F_\nu^2(\vect{y})}{\nu - 1} \left[A(e^{-\alpha \mat{T}} \vect{y}) - A(\vect{y})\right]\right) e^{-2\alpha\tau/(\nu + B)}
+\mathrm{LR}(\alpha; \vect{y})^{-2/(\nu + B)} = \left(1 + \frac{F_\nu^2(\vect{y})}{\nu - 1} \left[A(e^{-\alpha \mat{D}_a} \vect{y}) - A(\vect{y})\right]\right) e^{-2\alpha\tau/(\nu + B)}
 $$ (eq-cm-lr)
 
-For known $\alpha$ the exponential is a constant, so the clairvoyant detector on t clutter is $F_\nu^2(\vect{y}) [A(\vect{y}) - A(e^{-\alpha \mat{T}} \vect{y})]$: the Gaussian one without the volume term, fattened.
+For known $\alpha$ the exponential is a constant, so the clairvoyant detector on t clutter is $F_\nu^2(\vect{y}) [A(\vect{y}) - A(e^{-\alpha \mat{D}_a} \vect{y})]$: the Gaussian one without the volume term, fattened.
 
 ### Step 3 · Second order in the strength
 
-Inserting the expansion $A(e^{-\alpha \mat{T}} \vect{y}) - A(\vect{y}) = -2\alpha Q + \alpha^2 E$ and $e^{-\alpha c} = 1 - \alpha c + \alpha^2 c^2 / 2$ with $c = 2\Theta_\nu / (\nu - 1)$, the rescaled statistic $(\nu - 1)(1 - \mathrm{LR}^{-2/(\nu + B)})$ is a parabola in $\alpha$, so we will have:
+Inserting the expansion $A(e^{-\alpha \mat{D}_a} \vect{y}) - A(\vect{y}) = -2\alpha Q + \alpha^2 E$ and $e^{-\alpha c} = 1 - \alpha c + \alpha^2 c^2 / 2$ with $c = 2\Theta_\nu / (\nu - 1)$, the rescaled statistic $(\nu - 1)(1 - \mathrm{LR}^{-2/(\nu + B)})$ is a parabola in $\alpha$, so we will have:
 
 $$
 (\nu - 1)\left(1 - \mathrm{LR}^{-2/(\nu + B)}\right) = 2\alpha a_\nu(\vect{y}) - \alpha^2 b_\nu(\vect{y}) + O(\alpha^3)
@@ -156,27 +156,27 @@ $$
 
 ### Step 4 · The plume is a shift in log space *(uses {prf:ref}`cm-a2`)*
 
-Taking the logarithm of the Beer–Lambert map $\vect{y} = e^{\alpha \mat{T}} \vect{y}_\text{bg}$ elementwise, we will have:
+Taking the logarithm of the Beer–Lambert map $\vect{y} = e^{\alpha \mat{D}_a} \vect{y}_\text{bg}$ elementwise, we will have:
 
 $$
-\ln \vect{y} = \ln \vect{y}_\text{bg} + \alpha \vect{t}
+\ln \vect{y} = \ln \vect{y}_\text{bg} + \alpha \vect{a}
 $$ (eq-cm-logshift)
 
-This is the additive target model, exactly, with target $\vect{t}$ and Gaussian clutter. The plume map in log space is a translation, whose Jacobian determinant is one, which is why the volume factor $e^{\alpha \tau}$ of the radiance-space derivation is gone. That factor was the volume change of a multiplication. The logarithm has turned it into the volume change of the transform itself, $\prod_b 1/y_b$, which is the same under both hypotheses and so cancels in the ratio. Schaum makes the same point the other way round: the likelihood ratio is invariant under any invertible transform applied to both hypotheses, so we may compute it wherever it is easiest.
+This is the additive target model, exactly, with target $\vect{a}$ and Gaussian clutter. The plume map in log space is a translation, whose Jacobian determinant is one, which is why the volume factor $e^{\alpha \tau}$ of the radiance-space derivation is gone. That factor was the volume change of a multiplication. The logarithm has turned it into the volume change of the transform itself, $\prod_b 1/y_b$, which is the same under both hypotheses and so cancels in the ratio. Schaum makes the same point the other way round: the likelihood ratio is invariant under any invertible transform applied to both hypotheses, so we may compute it wherever it is easiest.
 
 ### Step 5 · One test for every strength
 
 For a Gaussian with an additive target, the log likelihood ratio is linear in one statistic, so we will have:
 
 $$
-\log \mathrm{LR}(\alpha; \vect{y}) = \alpha \vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y}) - \frac{\alpha^2}{2} \vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{t}
+\log \mathrm{LR}(\alpha; \vect{y}) = \alpha \vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y}) - \frac{\alpha^2}{2} \vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{a}
 $$
 
 $$
-D_\text{LMF}(\vect{y}) = \frac{\vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y})}{\vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{t}}
+D_\text{LMF}(\vect{y}) = \frac{\vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} (\ln \vect{y} - \gvect{\mu}_{\ln y})}{\vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{a}}
 $$ (eq-cm-lmf)
 
-For every $\alpha > 0$ the likelihood ratio is increasing in $D_\text{LMF}$, so thresholding $D_\text{LMF}$ is the Neyman–Pearson test for every $\alpha$ at once. That is the definition of uniformly most powerful (the Karlin–Rubin theorem for a monotone likelihood ratio [^lehmann2005]), and it is the lognormal matched filter (LMF) of Schaum's eq. 20. It is also the maximum-likelihood estimate of $\alpha$, and its null distribution, $\mathcal{N}(0, 1 / \vect{t}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{t})$, does not depend on the background's parameters, so a threshold set for one false-alarm rate keeps it (the CFAR property). Note the sign: Schaum's target $A$ is positive with $\ln \vect{y} = \ln \vect{y}_\text{bg} - c\vect{A}$; radtrax's $\vect{t}$ is negative, so his $-\vect{A}^\top$ is our $\vect{t}^\top$.
+For every $\alpha > 0$ the likelihood ratio is increasing in $D_\text{LMF}$, so thresholding $D_\text{LMF}$ is the Neyman–Pearson test for every $\alpha$ at once. That is the definition of uniformly most powerful (the Karlin–Rubin theorem for a monotone likelihood ratio [^lehmann2005]), and it is the lognormal matched filter (LMF) of Schaum's eq. 20. It is also the maximum-likelihood estimate of $\alpha$, and its null distribution, $\mathcal{N}(0, 1 / \vect{a}^\top \gmat{\Sigma}_{\ln y}^{-1} \vect{a})$, does not depend on the background's parameters, so a threshold set for one false-alarm rate keeps it (the CFAR property). Note the sign: Schaum's target $A$ is positive with $\ln \vect{y} = \ln \vect{y}_\text{bg} - c\vect{A}$; radtrax's $\vect{a}$ is negative, so his $-\vect{A}^\top$ is our $\vect{a}^\top$.
 
 ### Step 6 · Estimate the background in log space
 
@@ -190,10 +190,10 @@ $$
 \gmat{\Sigma}_y = \gvect{\mu}_y \gvect{\mu}_y^\top \odot \left(\exp(\gmat{\Sigma}_{\ln y}) - \vect{1}\vect{1}^\top\right)
 $$
 
-where $\op{diag}(\cdot)$ here takes the diagonal of a matrix as a vector. The sample moments of radiance are the Gaussian estimates, not the lognormal ones, so estimating on $\ln \vect{y}$ directly is both simpler and right; in radtrax it is `estimate_mean(np.log(cube))` and `estimate_cov_shrunk(np.log(cube), mean_ln)`. The same fattening carries over: log-EC and log-ACE are {eq}`eq-cm-fattening` and {eq}`eq-cm-ace` with $\ln \vect{y}$, $\gvect{\mu}_{\ln y}$, $\gmat{\Sigma}_{\ln y}$ and the target $\vect{t}$, though they lose the UMP property.
+where $\op{diag}(\cdot)$ here takes the diagonal of a matrix as a vector. The sample moments of radiance are the Gaussian estimates, not the lognormal ones, so estimating on $\ln \vect{y}$ directly is both simpler and right; in radtrax it is `estimate_mean(np.log(cube))` and `estimate_cov_shrunk(np.log(cube), mean_ln)`. The same fattening carries over: log-EC and log-ACE are {eq}`eq-cm-fattening` and {eq}`eq-cm-ace` with $\ln \vect{y}$, $\gvect{\mu}_{\ln y}$, $\gmat{\Sigma}_{\ln y}$ and the target $\vect{a}$, though they lose the UMP property.
 
 :::{important} Result · the lognormal matched filter
-{eq}`eq-cm-lmf` is the uniformly most powerful detector of an absorptive plume on lognormal clutter, for every plume strength, under exact per-band Beer–Lambert. It is the existing matched filter applied to $\ln \vect{y}$ with the target $\vect{t}$.
+{eq}`eq-cm-lmf` is the uniformly most powerful detector of an absorptive plume on lognormal clutter, for every plume strength, under exact per-band Beer–Lambert. It is the existing matched filter applied to $\ln \vect{y}$ with the target $\vect{a}$.
 :::
 
 ### Step 7 · What "for every strength" needs
@@ -208,10 +208,10 @@ In words: in log space a mixture of gases is a sum of shifts, one per gas, so de
 
 :::{prf:assumption} Known gas spectra
 :label: cm-a3
-Lastly, we assume each gas $g$ has a known unit absorption spectrum $\vect{t}_g$ and acts independently (Beer–Lambert multiplies, so log-space shifts add).
+Lastly, we assume each gas $g$ has a known unit absorption spectrum $\vect{a}_g$ and acts independently (Beer–Lambert multiplies, so log-space shifts add).
 
 $$
-\ln \vect{y} = \ln \vect{y}_\text{bg} + \sum_{g=1}^{G} \alpha_g \vect{t}_g
+\ln \vect{y} = \ln \vect{y}_\text{bg} + \sum_{g=1}^{G} \alpha_g \vect{a}_g
 $$
 
 *Breaks when the gases' spectra are nearly collinear in the whitened space (the coefficients become unidentifiable) or overlap in saturated lines; then fix one gas or use a full retrieval ([3D-Var](var3d.md)).*
@@ -229,7 +229,7 @@ $$
 2 \log \mathrm{LR}(\hat{\gvect{\alpha}}; \vect{y}) = \Vert \vect{w} \Vert_2^2 - \Vert \vect{w} - \mat{S}\hat{\gvect{\alpha}} \Vert_2^2
 $$
 
-Without the constraint the minimiser is $(\mat{S}^\top \mat{S})^{-1} \mat{S}^\top \vect{w}$, the coefficients of the projection of $\vect{w}$ onto the span of the targets in the (generally non-orthogonal) target basis; Schaum's eq. 26 prints it as $(\mat{S}\mat{S}^\top)^{-1} \mat{S}^\top$, which is a dimension slip, since $\mat{S}$ is $B \times G$. For two gases Schaum enumerates the cases: both coefficients positive, keep them; both negative, return zero; opposite signs, set the negative one to zero and refit the other alone, clipping it at zero. For more gases it is a small NNLS problem per pixel. The coefficients $\hat{\alpha}_g$ are column estimates, in the units of $\vect{t}_g$, without a radiative-transfer inversion.
+Without the constraint the minimiser is $(\mat{S}^\top \mat{S})^{-1} \mat{S}^\top \vect{w}$, the coefficients of the projection of $\vect{w}$ onto the span of the targets in the (generally non-orthogonal) target basis; Schaum's eq. 26 prints it as $(\mat{S}\mat{S}^\top)^{-1} \mat{S}^\top$, which is a dimension slip, since $\mat{S}$ is $B \times G$. For two gases Schaum enumerates the cases: both coefficients positive, keep them; both negative, return zero; opposite signs, set the negative one to zero and refit the other alone, clipping it at zero. For more gases it is a small NNLS problem per pixel. The coefficients $\hat{\alpha}_g$ are column estimates, in the units of $\vect{a}_g$, without a radiative-transfer inversion.
 
 :::{important} Result · multi-gas detection
 {eq}`eq-cm-nnls` detects a nonnegative mixture of known gases on lognormal clutter and estimates each column, by nonnegative least squares in whitened log space.
@@ -259,7 +259,7 @@ Our running example has elliptical-looking but really brightness-dominated clutt
 
 | Detector | Equation | In radtrax |
 |---|---|---|
-| Lognormal matched filter | {eq}`eq-cm-lmf` | `apply_image(np.log(cube), mean_ln, cov_ln, t)` with `mean_ln`, `cov_ln` from [`estimate_mean`](xref:api#radtrax.retrieval.matched_filter.estimate_mean) and [`estimate_cov_shrunk`](xref:api#radtrax.retrieval.matched_filter.estimate_cov_shrunk) on `np.log(cube)` |
+| Lognormal matched filter | {eq}`eq-cm-lmf` | `apply_image(np.log(cube), mean_ln, cov_ln, a)` with `mean_ln`, `cov_ln` from [`estimate_mean`](xref:api#radtrax.retrieval.matched_filter.estimate_mean) and [`estimate_cov_shrunk`](xref:api#radtrax.retrieval.matched_filter.estimate_cov_shrunk) on `np.log(cube)` |
 | EC and ACE matched filters | {eq}`eq-cm-fattening`, {eq}`eq-cm-ace` | not yet: one extra solve for $A(\vect{y})$ |
 | EC and ACE GLRT | {eq}`eq-cm-coeffs` | not yet: the GLRT sketch of the [absorptive-detection page](absorptive_detection.md) plus $A$ and $\nu$ |
 | Multi-gas NNLS | {eq}`eq-cm-nnls` | not yet |

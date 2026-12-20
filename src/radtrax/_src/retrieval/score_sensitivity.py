@@ -45,18 +45,18 @@ def score_sensitivity(
 ) -> Float[Array, " *obs"]:
     """Matched-filter score recovered per unit of true enhancement.
 
-    Aₙ(α) = gᵀ (yₙ ⊙ (exp(α k) − 1)) / (α gᵀ t), with g = Σ_y⁻¹ t, and its
-    limit Aₙ = gᵀ (yₙ ⊙ k) / (gᵀ t) as α → 0.
+    Aₙ(α) = gᵀ (yₙ ⊙ (exp(α a) − 1)) / (α gᵀ t), with g = Σ_y⁻¹ t, and its
+    limit Aₙ = gᵀ (yₙ ⊙ a) / (gᵀ t) as α → 0.
 
     The score α̂ₙ = gᵀ (yₙ − μ_y) / (gᵀ t) of ``apply_image`` is linear in
     the spectrum, so an enhancement α shifts it by α Aₙ(α) exactly, for
-    fixed μ_y and Σ_y. With the radiance target t = μ_y ⊙ k, a pixel that is
+    fixed μ_y and Σ_y. With the radiance target t = μ_y ⊙ a, a pixel that is
     the mean scaled by a brightness ρₙ has Aₙ = ρₙ (the albedo effect), and
     Aₙ(α) falls as α grows (the saturation of Beer–Lambert absorption).
 
     Algorithm:
         1. Solve for the filter direction g = Σ_y⁻¹ t and normalise by gᵀ t.
-        2. Form the response per unit enhancement, yₙ ⊙ k ⊙ ψ(α k), with
+        2. Form the response per unit enhancement, yₙ ⊙ a ⊙ ψ(α a), with
            ψ(z) = (exp(z) − 1) / z and ψ(0) = 1.
         3. Project it onto g.
 
@@ -65,9 +65,9 @@ def score_sensitivity(
             possible.
         obs_covariance: Background covariance Σ_y the filter scored with.
         target: Target t the filter scored with.
-        unit_absorption: Unit absorption spectrum k = ∂ ln y / ∂ΔX.
+        unit_absorption: Unit absorption spectrum a = ∂ ln y / ∂ΔX.
         enhancement: True enhancement α of each pixel, in the units of
-            1 / k; ``None`` is the small-enhancement limit.
+            1 / a; ``None`` is the small-enhancement limit.
 
     Returns:
         The sensitivity Aₙ, dimensionless; NaN where a pixel has a non-finite
@@ -119,7 +119,7 @@ def score_sensitivity(
     radiance = jnp.asarray(radiance)
     unit_absorption = jnp.asarray(unit_absorption)
     _check_bands("score_sensitivity", radiance, target, unit_absorption)
-    # δₙ / α = yₙ ⊙ k ⊙ ψ(α k), with invalid pixels replaced
+    # δₙ / α = yₙ ⊙ a ⊙ ψ(α a), with invalid pixels replaced
     response, valid = _beer_lambert_response(radiance, unit_absorption, enhancement)
     # Aₙ = gᵀ (δₙ / α) / (gᵀ t)
     sensitivity = response_sensitivity(response, obs_covariance, target)
@@ -217,14 +217,14 @@ def cluster_score_sensitivity(
 ) -> Float[Array, " *obs"]:
     """``score_sensitivity`` with each pixel's own cluster covariance.
 
-    Aₙ = g_kᵀ (yₙ ⊙ k ⊙ ψ) / (g_kᵀ t), with g_k = Σ_k⁻¹ t for the cluster k
+    Aₙ = g_kᵀ (yₙ ⊙ a ⊙ ψ) / (g_kᵀ t), with g_k = Σ_k⁻¹ t for the cluster k
     of pixel n; NaN at label −1.
 
     This is the sensitivity of the ``apply_cluster_mf`` score, which scores a
     pixel of cluster k against (μ_k, Σ_k).
 
     Algorithm:
-        1. Form the response per unit enhancement, yₙ ⊙ k ⊙ ψ(α k), once.
+        1. Form the response per unit enhancement, yₙ ⊙ a ⊙ ψ(α a), once.
         2. For every cluster k, project it onto g_k = Σ_k⁻¹ t (one solve) and
            normalise by g_kᵀ t.
         3. Write each cluster's sensitivity into the pixels labelled k, NaN
@@ -236,9 +236,9 @@ def cluster_score_sensitivity(
         cluster: Background with the labels k(n) and the covariances Σ_k,
             from ``gmm_cluster_background``.
         target: Target t the filter scored with.
-        unit_absorption: Unit absorption spectrum k = ∂ ln y / ∂ΔX.
+        unit_absorption: Unit absorption spectrum a = ∂ ln y / ∂ΔX.
         enhancement: True enhancement α of each pixel, in the units of
-            1 / k; ``None`` is the small-enhancement limit.
+            1 / a; ``None`` is the small-enhancement limit.
 
     Returns:
         The sensitivity Aₙ, dimensionless; NaN where the label is outside
@@ -290,7 +290,7 @@ def cluster_score_sensitivity(
             f"cluster_score_sensitivity: labels shape {tuple(labels.shape)} does "
             f"not match the pixel shape {radiance.shape[:-1]} of the radiance."
         )
-    # δₙ / α = yₙ ⊙ k ⊙ ψ(α k), with invalid pixels replaced
+    # δₙ / α = yₙ ⊙ a ⊙ ψ(α a), with invalid pixels replaced
     response, valid = _beer_lambert_response(radiance, unit_absorption, enhancement)
     # NaN wherever no cluster claims the pixel
     sensitivity = jnp.full(labels.shape, jnp.nan, dtype=response.dtype)
@@ -312,7 +312,7 @@ def _beer_lambert_response(
     unit_absorption: Float[Array, " channel"],
     enhancement: Float[ArrayLike, " *obs"] | None,
 ) -> tuple[Float[Array, " *obs channel"], Bool[Array, " *obs"]]:
-    """``yₙ ⊙ k ⊙ ψ(α k)`` from finite inputs, and where those inputs were finite.
+    """``yₙ ⊙ a ⊙ ψ(α a)`` from finite inputs, and where those inputs were finite.
 
     A non-finite band or enhancement is replaced by zero before any
     arithmetic, so it contributes nothing to the gradient; the caller selects
@@ -324,7 +324,7 @@ def _beer_lambert_response(
     valid = einx.all("... [channel]", finite)
     # yₙ with a zero in each unusable band
     safe_radiance = jnp.where(finite, radiance, 0.0)
-    # yₙ ⊙ k
+    # yₙ ⊙ a
     response = einx.multiply(
         "... channel, channel -> ... channel", safe_radiance, unit_absorption
     )
@@ -336,9 +336,9 @@ def _beer_lambert_response(
     valid = valid & finite_enhancement
     # α with a zero where it is not finite
     safe_enhancement = jnp.where(finite_enhancement, enhancement, 0.0)
-    # ψ(α k)
+    # ψ(α a)
     saturation = _saturation_factor(unit_absorption, safe_enhancement)
-    # δₙ / α = yₙ ⊙ k ⊙ ψ(α k)
+    # δₙ / α = yₙ ⊙ a ⊙ ψ(α a)
     response = response * saturation
     return response, valid
 
@@ -347,7 +347,7 @@ def _saturation_factor(
     unit_absorption: Float[Array, " channel"],
     enhancement: Float[Array, " *obs"],
 ) -> Float[Array, " *obs channel"]:
-    """ψ(α k) with ψ(z) = (exp(z) − 1) / z and ψ(0) = 1.
+    """ψ(α a) with ψ(z) = (exp(z) − 1) / z and ψ(0) = 1.
 
     ``expm1(z) / z`` away from zero and the series ``1 + z / 2`` for
     |z| < 1e-6, through a double ``where``, so α = 0 gives the limit and a

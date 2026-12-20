@@ -34,7 +34,7 @@ The derivation borrows from Funk et al. [^funk2001], Theiler & Foy [^theiler2006
 | $\gvect{\varepsilon}$ | the pixel's departure from the background mean | $\mathbb{R}^{B}$ | radiance |
 | $\alpha$ | plume strength (the unknown) | $\mathbb{R}_{\ge 0}$ | unit of the target, e.g. mol/m² |
 | $\mat{J}_h$ | target signature: the change in $\vect{y}$ per unit $\alpha$, a one-column Jacobian of the forward model | $\mathbb{R}^{B}$ | radiance per unit $\alpha$ |
-| $\vect{t}$ | unit absorption spectrum, $t_b = \partial \ln y_b / \partial \alpha$ at $\alpha = 0$; negative where the gas absorbs | $\mathbb{R}^{B}$ | m²/mol |
+| $\vect{a}$ | unit absorption spectrum, $a_b = \partial \ln y_b / \partial \alpha$ at $\alpha = 0$; negative where the gas absorbs | $\mathbb{R}^{B}$ | m²/mol |
 | $\hat\alpha$ | the matched-filter score, an estimate of $\alpha$ | scalar | unit of $\alpha$ |
 | $\alpha_0$ | characteristic plume strength, the score's standard deviation under the null | scalar | unit of $\alpha$ |
 | $\vect{w}$, $z$ | the precomputed filter $\gmat{\Sigma}_y^{-1} \mat{J}_h$ and its energy $\mat{J}_h^\top \gmat{\Sigma}_y^{-1} \mat{J}_h$ | $\mathbb{R}^{B}$, scalar | dimensionless |
@@ -71,7 +71,7 @@ $$ (eq-mf)
 :::
 
 :::{note} The additive model is an approximation
-All of this holds for the model {eq}`eq-signal-model`, in which the plume *adds* a fixed vector. A gas absorbs instead: Beer–Lambert multiplies each band of the plume-free spectrum by $e^{\alpha t_b}$, so the plume's footprint depends on the pixel it lands on. Theiler [^theiler2021] shows that the optimal detector of that multiplicative model is quadratic even in the weak-plume limit, and that the matched filter is a good detector because it approximates the GLRT, provided the target is the mean pixel's plume direction, $\gvect{\mu}_y \odot \vect{t}$ ({ref}`sec-mf-targets`). The derivation, with the change of variables, the GLRT and its built-in albedo correction, is on [Absorptive plume detection](absorptive_detection.md); non-Gaussian clutter, ACE and the log-space matched filter of Schaum [^schaum2021] are on [Beyond Gaussian clutter](clutter_models.md).
+All of this holds for the model {eq}`eq-signal-model`, in which the plume *adds* a fixed vector. A gas absorbs instead: Beer–Lambert multiplies each band of the plume-free spectrum by $e^{\alpha a_b}$, so the plume's footprint depends on the pixel it lands on. Theiler [^theiler2021] shows that the optimal detector of that multiplicative model is quadratic even in the weak-plume limit, and that the matched filter is a good detector because it approximates the GLRT, provided the target is the mean pixel's plume direction, $\gvect{\mu}_y \odot \vect{a}$ ({ref}`sec-mf-targets`). The derivation, with the change of variables, the GLRT and its built-in albedo correction, is on [Absorptive plume detection](absorptive_detection.md); non-Gaussian clutter, ACE and the log-space matched filter of Schaum [^schaum2021] are on [Beyond Gaussian clutter](clutter_models.md).
 :::
 
 ### 1.1 The SNR and detection threshold
@@ -241,13 +241,13 @@ The corollary is that when $\gmat{\Sigma}_x$ is *not* flat, i.e. when we have re
 
 ## 5. Where the target signature comes from
 
-For methane, $\mat{J}_h$ is the spectral signature of a unit VMR enhancement. Let's write the Beer–Lambert forward model per wavenumber $\nu$ as $L(\nu) = L_0(\nu) \exp(-a(\nu) \Delta\mathrm{VMR})$, where $L_0(\nu)$ is the background radiance and $a(\nu) \ge 0$ the absorption per unit enhancement. Its Taylor expansion at the background state gives
+For methane, $\mat{J}_h$ is the spectral signature of a unit VMR enhancement. Let's write the Beer–Lambert forward model per wavenumber $\nu$ as $L(\nu) = L_0(\nu) \exp(a(\nu) \Delta\mathrm{VMR})$, where $L_0(\nu)$ is the background radiance and $a(\nu) = \partial \ln L / \partial \Delta\mathrm{VMR} \le 0$ the unit absorption, negative because the gas absorbs. Its Taylor expansion at the background state gives
 
 $$
-J_h(\nu) = \left. \frac{\partial L}{\partial \Delta\mathrm{VMR}} \right|_{\Delta\mathrm{VMR} = 0} = -L_0(\nu) a(\nu)
+J_h(\nu) = \left. \frac{\partial L}{\partial \Delta\mathrm{VMR}} \right|_{\Delta\mathrm{VMR} = 0} = L_0(\nu) a(\nu)
 $$ (eq-target)
 
-where $-a(\nu)$ is the unit absorption $t$ at that wavenumber, so the target is the background radiance times the unit absorption. Rather than hard-coding this, we take the **JVP of the existing observation operator**: `linear_target_from_obs` differentiates the forward model with `jax.jvp` along a perturbation pattern of the state and reads the result at one output pixel.
+so the target is the background radiance times the unit absorption. Rather than hard-coding this, we take the **JVP of the existing observation operator**: `linear_target_from_obs` differentiates the forward model with `jax.jvp` along a perturbation pattern of the state and reads the result at one output pixel.
 
 ```python
 from radtrax.retrieval.matched_filter import linear_target_from_obs
@@ -266,7 +266,7 @@ This guarantees the target is exactly consistent with whatever forward model (PS
 (sec-mf-targets)=
 ### 5.1 Three targets for one gas
 
-On the layered [`ForwardModel`](xref:api#radtrax.ForwardModel), [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target) returns the gas's unit absorption in log radiance, $\vect{t}$ with $t_b = \partial \ln y_b / \partial \alpha$, which is negative where the gas absorbs. Since Beer–Lambert is multiplicative, the additive target built from it depends on what the filter is applied to, and Theiler [^theiler2021] and Schaum [^schaum2021] compare three:
+On the layered [`ForwardModel`](xref:api#radtrax.ForwardModel), [`unit_absorption_target`](xref:api#radtrax.unit_absorption_target) returns the gas's unit absorption in log radiance, $\vect{a}$ with $a_b = \partial \ln y_b / \partial \alpha$, which is negative where the gas absorbs (Thompson et al. [^thompson2015] write it $\vect{t}$, the target signature; the labels "t" and "Tμ" below are Theiler's). Since Beer–Lambert is multiplicative, the additive target built from it depends on what the filter is applied to, and Theiler [^theiler2021] and Schaum [^schaum2021] compare three:
 
 :::{list-table} Matched-filter targets for an absorbing gas.
 :header-rows: 1
@@ -275,18 +275,18 @@ On the layered [`ForwardModel`](xref:api#radtrax.ForwardModel), [`unit_absorptio
   - Applied to
   - Assumes
   - radtrax
-* - $\vect{t}$ on radiance ("t")
+* - $\vect{a}$ on radiance ("t")
   - $\vect{y}$
   - a spectrally flat background
-  - `apply_image(cube, mean, cov, t)`; not recommended
-* - $\gvect{\mu}_y \odot \vect{t}$ ("Tμ")
+  - `apply_image(cube, mean, cov, a)`; not recommended
+* - $\gvect{\mu}_y \odot \vect{a}$ ("Tμ")
   - $\vect{y}$
   - every pixel's plume direction is the mean pixel's
-  - `apply_image(cube, mean, cov, mean * t)`
-* - $\vect{t}$ on log radiance
+  - `apply_image(cube, mean, cov, mean * a)`
+* - $\vect{a}$ on log radiance
   - $\ln \vect{y}$
   - lognormal clutter, so the plume is a shift in log space
-  - `apply_image(np.log(cube), mean_ln, cov_ln, t)`, with `mean_ln`, `cov_ln` estimated on `np.log(cube)`
+  - `apply_image(np.log(cube), mean_ln, cov_ln, a)`, with `mean_ln`, `cov_ln` estimated on `np.log(cube)`
 :::
 
 The Tμ target beat the flat one on every scene in both papers, and the Beer–Lambert target {eq}`eq-target` above is of the Tμ kind. The log-space filter is uniformly most powerful when the clutter is lognormal, but band integration and additive sensor noise break that model; on Theiler's real scenes its fattened variants (log-ACE, log-EC) did well, while on the synthetic EMIT-like scene the plain Tμ filter beat it. [Beyond Gaussian clutter](clutter_models.md) has the details.

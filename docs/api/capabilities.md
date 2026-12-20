@@ -38,7 +38,7 @@ current).
 
 | Name | Kind | What it does |
 |---|---|---|
-| `unit_absorption_target` | function | Matched-filter target ``t = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²]. |
+| `unit_absorption_target` | function | Unit absorption spectrum ``a = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²]. |
 
 ## `radtrax.atmosphere`
 

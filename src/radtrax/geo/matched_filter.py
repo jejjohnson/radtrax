@@ -1422,15 +1422,15 @@ class UnitAbsorptionTarget(Operator):
     """Target ``(B,)`` from v0's layered :class:`~radtrax.ForwardModel`.
 
     The scene's unit absorption spectrum
-    ``t = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²], from
+    ``a = ∂ ln y / ∂ΔX`` at ``ΔX = 0`` [per mol/m²], from
     :func:`~radtrax.unit_absorption_target` on the background ``atmosphere``,
     ``surface`` and ``geometry`` (one geometry for the scene, e.g. its mean
     angles), turned into the target of the cube it is called on:
 
-    - a cube of radiance ``y`` (default): ``μ ⊙ t``, with ``μ`` the cube's
+    - a cube of radiance ``y`` (default): ``μ ⊙ a``, with ``μ`` the cube's
       background mean (:class:`EstimateMean`, ``mean_method``), since
-      ``∂y/∂ΔX = y t``; the matched filter then scores ``ΔX`` in mol/m²;
-    - a cube of ``ln y`` (``log_cube=True``): ``t`` itself.
+      ``∂y/∂ΔX = y ⊙ a``; the matched filter then scores ``ΔX`` in mol/m²;
+    - a cube of ``ln y`` (``log_cube=True``): ``a`` itself.
 
     The single-slab :class:`~radtrax.retrieval.var3d.RadianceObservationModel`
     goes to :class:`LinearTargetFromObs` instead (radtrax#98).
@@ -1441,7 +1441,7 @@ class UnitAbsorptionTarget(Operator):
         atmosphere: The background atmospheric state (``state`` of
             :func:`~radtrax.unit_absorption_target`; pipekit's operators
             reserve ``state``).
-        surface: The surface (a Lambertian albedo cancels from ``t``).
+        surface: The surface (a Lambertian albedo cancels from ``a``).
         geometry: Sun and sensor directions, one for the scene.
         gas: The plume's gas. Default ``"CH4"``.
         profile: Relative weight of the plume per layer, ``(L,)``; the bottom
