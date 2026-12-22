@@ -5,7 +5,7 @@ description: Add a new Surface (the bidirectional reflectance factor R from a Vi
 
 # Add a surface
 
-Read "The contracts" in `AGENTS.md` first. The protocol is `Surface` in `src/radtrax/surface/lambertian.py`; the implementations to copy from are `Lambertian` (same file), `PolynomialAlbedo` (`polynomial.py`, a spectral albedo) and `RossLi` (`ross_li.py`, a geometry-dependent BRDF with guarded gradients).
+Read "The contracts" in `.claude/rules/code.md` first. The protocol is `Surface` in `src/radtrax/surface/lambertian.py`; the implementations to copy from are `Lambertian` (same file), `PolynomialAlbedo` (`polynomial.py`, a spectral albedo) and `RossLi` (`ross_li.py`, a geometry-dependent BRDF with guarded gradients).
 
 ## 1. Check it does not exist
 
@@ -72,7 +72,7 @@ In `tests/surface/test_<name>.py`, following `tests/surface/test_ross_li.py` and
 
 ## 5. Make it public
 
-The class goes in the module's sorted `__all__`, then `src/radtrax/surface/__init__.py` (import the class, add it and, for a new module, the module name to `__all__`, sorted). Add a `## <name>` block to `docs/api/surface.md` and mention the model in its intro; update the Surface row of `docs/api/index.md`, the `surface/` row of the `AGENTS.md` module table and `docs/llms.txt`.
+The class goes in the module's sorted `__all__`, then `src/radtrax/surface/__init__.py` (import the class, add it and, for a new module, the module name to `__all__`, sorted). Add a `## <name>` block to `docs/api/surface.md` and mention the model in its intro; update the Surface row of `docs/api/index.md`, the `surface/` row of the module table in `.claude/rules/code.md` and `docs/llms.txt`.
 
 ## Checklist (every extension point)
 
@@ -84,6 +84,6 @@ The class goes in the module's sorted `__all__`, then `src/radtrax/surface/__ini
 - [ ] Iterative solves stay in their valid domain; a series or kernel states the window it is valid on.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
 - [ ] `uv run poe capabilities`.
-- [ ] The docs API page (`docs/api/surface.md`, the `docs/api/index.md` row), `docs/llms.txt` and the `AGENTS.md` module table.
+- [ ] The docs API page (`docs/api/surface.md`, the `docs/api/index.md` row), `docs/llms.txt` and the module table in `.claude/rules/code.md`.
 - [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/surface`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.

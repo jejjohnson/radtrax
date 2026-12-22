@@ -5,7 +5,7 @@ description: Add a new OpacityProvider (a source of per-layer optical depth τ (
 
 # Add an opacity provider
 
-Read "The contracts" in `AGENTS.md` first. The protocol is `OpacityProvider` in `src/radtrax/spectroscopy/opacity.py`; the implementations to copy from are `TableOpacity` (σ tables interpolated in (ln p, T)) and `SumOpacity` (providers that add on one grid) in the same file.
+Read "The contracts" in `.claude/rules/code.md` first. The protocol is `OpacityProvider` in `src/radtrax/spectroscopy/opacity.py`; the implementations to copy from are `TableOpacity` (σ tables interpolated in (ln p, T)) and `SumOpacity` (providers that add on one grid) in the same file.
 
 ## 1. Check it does not exist
 
@@ -106,6 +106,6 @@ Run through the checklist below. `docs/api/spectroscopy.md` already has a `## op
 - [ ] Iterative solves (an `optimistix` or `lineax` solve, a Newton step) stay in their valid domain: parametrise so no step can leave it (`band_brightness_temperature` solves in `ln T`) and say what happens outside.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
 - [ ] `uv run poe capabilities` (regenerates `docs/api/capabilities.md`; `tests/test_capabilities.py` checks it is current and that no name is bound to two objects).
-- [ ] The docs API page: the module's `:::` block in `docs/api/<subpackage>.md` and the row in `docs/api/index.md`; `docs/llms.txt` and the module table in `AGENTS.md` when the headline usage changes.
+- [ ] The docs API page: the module's `:::` block in `docs/api/<subpackage>.md` and the row in `docs/api/index.md`; `docs/llms.txt` and the module table in `.claude/rules/code.md` when the headline usage changes.
 - [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/<your tests>`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.

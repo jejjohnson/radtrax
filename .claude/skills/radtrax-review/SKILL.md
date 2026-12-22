@@ -1,6 +1,6 @@
 ---
 name: radtrax-review
-description: Review a change or pull request in radtrax against its own rules — CODE_REVIEW.md, the contracts in AGENTS.md, reuse of what the stack already provides, and numerical correctness (pytrees, gradients, precision, batching, units, package boundaries). Use when asked to review a diff, branch or PR in this repo.
+description: Review a change or pull request in radtrax against its own rules — CODE_REVIEW.md, the contracts in .claude/rules/code.md, reuse of what the stack already provides, and numerical correctness (pytrees, gradients, precision, batching, units, package boundaries). Use when asked to review a diff, branch or PR in this repo.
 ---
 
 # Review a change

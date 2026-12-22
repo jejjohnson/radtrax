@@ -6,7 +6,7 @@ included) fails when an argument or return annotation names an array type
 a jaxtyping dtype (``Float[...]``, ``Int[...]``, …), or when a dimension string
 is not quoted (``Float[Array, B]``). Module aliases such as
 ``Spectrum = Float[np.ndarray, " B"]`` pass. The dimension names are listed in
-the "Shapes" section of AGENTS.md.
+the "Shapes" section of .claude/rules/code.md.
 
 ``ALLOWED`` is empty since #81: annotate a new signature rather than list it.
 """
@@ -100,7 +100,7 @@ def _unshaped() -> dict[str, list[str]]:
 
 def test_public_array_annotations_carry_shapes() -> None:
     new = {k: v for k, v in _unshaped().items() if k not in ALLOWED}
-    assert new == {}, "annotate with a jaxtyping shape (AGENTS.md, Shapes)"
+    assert new == {}, "annotate with a jaxtyping shape (.claude/rules/code.md, Shapes)"
 
 
 def test_the_allow_list_has_no_stale_entries() -> None:

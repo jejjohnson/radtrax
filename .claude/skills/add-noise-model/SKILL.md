@@ -5,7 +5,7 @@ description: Add a new NoiseModel (the measurement-noise covariance S_ε(y) as a
 
 # Add a noise model
 
-Read "The contracts" in `AGENTS.md` first. The protocol is `NoiseModel` in `src/radtrax/instrument/noise.py`; the implementations to copy from are `DiagonalNoise` (fixed σ), `SNRNoise` (signal-dependent, with a floor) and `NEdTNoise` (NEΔT through `∂B̄/∂T` and an `Instrument`), in the same file. The covariance is a `lineax` operator so `gaussx` dispatches on its structure; a dense inverse of it is never written by hand.
+Read "The contracts" in `.claude/rules/code.md` first. The protocol is `NoiseModel` in `src/radtrax/instrument/noise.py`; the implementations to copy from are `DiagonalNoise` (fixed σ), `SNRNoise` (signal-dependent, with a floor) and `NEdTNoise` (NEΔT through `∂B̄/∂T` and an `Instrument`), in the same file. The covariance is a `lineax` operator so `gaussx` dispatches on its structure; a dense inverse of it is never written by hand.
 
 ## 1. Check it does not exist
 
@@ -80,7 +80,7 @@ In `tests/instrument/test_<name>.py` for a new module, or `tests/instrument/test
 
 ## 5. Make it public
 
-The class goes in `noise.py`'s sorted `__all__`, then `src/radtrax/instrument/__init__.py` (import and `__all__`, sorted). The `docs/api/instrument.md` page already has a `## noise` block that picks it up; update the Instrument row of `docs/api/index.md` (it lists the noise models), the `instrument/` row of the `AGENTS.md` module table and `docs/llms.txt`.
+The class goes in `noise.py`'s sorted `__all__`, then `src/radtrax/instrument/__init__.py` (import and `__all__`, sorted). The `docs/api/instrument.md` page already has a `## noise` block that picks it up; update the Instrument row of `docs/api/index.md` (it lists the noise models), the `instrument/` row of the module table in `.claude/rules/code.md` and `docs/llms.txt`.
 
 ## Checklist (every extension point)
 
@@ -92,6 +92,6 @@ The class goes in `noise.py`'s sorted `__all__`, then `src/radtrax/instrument/__
 - [ ] Iterative solves stay in their valid domain.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
 - [ ] `uv run poe capabilities`.
-- [ ] The docs API page (`docs/api/instrument.md`, the `docs/api/index.md` row), `docs/llms.txt` and the `AGENTS.md` module table.
+- [ ] The docs API page (`docs/api/instrument.md`, the `docs/api/index.md` row), `docs/llms.txt` and the module table in `.claude/rules/code.md`.
 - [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/instrument`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.

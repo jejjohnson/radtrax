@@ -5,6 +5,8 @@ single source of truth for every coding agent working here (the module map,
 "reuse before you write", the contracts, the tests that enforce them,
 commands, the pre-commit checklist, the two-tool docs, git and PR rules).
 
+Rules that matter only for some files are in `.claude/rules/`; `AGENTS.md` has the table of which file to read before you change what.
+
 The essentials, in case you only read this file:
 
 - One package, `src/radtrax/`: differentiable radiative transfer in JAX and
@@ -12,7 +14,7 @@ The essentials, in case you only read this file:
   only through the `[geo]` extra. Search
   [`docs/api/capabilities.md`](../docs/api/capabilities.md) before writing a
   helper, and port from plumax or geotoolz rather than rewrite.
-- Keep the contracts in `AGENTS.md`:
+- Keep the contracts in `.claude/rules/code.md`:
   - **forward-model components** are `eqx.Module`s; arrays are leaves,
     never static fields; protocols are abstract Equinox modules;
   - **derivatives** come from `jax.jacrev` / `jax.jacfwd`, and every public

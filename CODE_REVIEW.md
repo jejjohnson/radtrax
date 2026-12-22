@@ -17,13 +17,13 @@ Use the following command to get the diff for review:
 
 ```bash
 BASE_BRANCH="$(git rev-parse --verify main >/dev/null 2>&1 && echo main || echo master)"
-git --no-pager diff --no-prefix --unified=100000 --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
+git --no-pager diff --no-prefix --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
 ```
 
 If that fails (e.g. detached HEAD, shallow clone), fall back to:
 
 ```bash
-git --no-pager diff --no-prefix --unified=100000 --minimal "$BASE_BRANCH"...HEAD
+git --no-pager diff --no-prefix --minimal "$BASE_BRANCH"...HEAD
 ```
 
 ### Reading the diff
@@ -53,7 +53,7 @@ they cannot see.
 - No new runtime dependency without discussion; an optional one sits behind
   an extra and an in-function import that names the extra. `uv.lock` is
   updated with any dependency change.
-- Imports keep pointing one way (the module table in `AGENTS.md`); the
+- Imports keep pointing one way (the module table in `.claude/rules/code.md`); the
   library never imports the CLI.
 - A rename or removal of a public name keeps the old name working with a
   `DeprecationWarning` for at least one release.
@@ -104,7 +104,7 @@ they cannot see.
 - Randomness, if any, is seeded; a statistical assertion is bounded by the
   statistic's own sampling distribution, with the bound's source in a
   comment.
-- Tier markers right: unmarked under ~1 s, `slow` above, `integration` for
+- Tier markers right: unmarked at most 5 s, `docs` for a test that reads a README, a page or a notebook, `slow` above 5 s, `integration` for
   end-to-end workflows and optional dependencies.
 
 ### 5. Modern Python and dependencies
