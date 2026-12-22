@@ -16,7 +16,7 @@ uv run --group lint ruff format --check .
 uv run poe typecheck                            # ty on src/radtrax and scripts (what CI runs)
 uv run poe test                                 # the unit tier: tests and doctests
 uv run poe test-docs                            # the tests that read docs
-uv run poe test-cov                             # every test + doctests, with the 88 % coverage gate
+uv run poe test-cov                             # every test but the proofs + doctests, with the 88 % coverage gate
 ```
 
 `uv run poe test` is the unit tier without coverage, for quick iterations. CI runs the slow and integration tiers after the merge; add the `ci:full` label to a pull request that touches tests marked `slow` or `integration`. For a part of the suite, pass `--no-cov` (a subset never reaches the gate): `uv run pytest --no-cov tests/<file>.py`.
