@@ -5,7 +5,7 @@ description: Add a new Instrument (radiance on a wavenumber grid in, one value p
 
 # Add an instrument
 
-Read "The contracts" in `AGENTS.md` first. The protocol is `Instrument` in `src/radtrax/instrument/spectral.py`; the implementations to copy from are `BandInstrument` (a response matrix on the grid with a spectral shift) and `GaussianInstrument` (Gaussian bands built in JAX, shifted analytically in cm⁻¹ or nm), both in the same file. `radtrax.instrument.srf` (`SpectralResponseFunction`) is the one SRF band integration; do not write a second.
+Read "The contracts" in `.claude/rules/code.md` first. The protocol is `Instrument` in `src/radtrax/instrument/spectral.py`; the implementations to copy from are `BandInstrument` (a response matrix on the grid with a spectral shift) and `GaussianInstrument` (Gaussian bands built in JAX, shifted analytically in cm⁻¹ or nm), both in the same file. `radtrax.instrument.srf` (`SpectralResponseFunction`) is the one SRF band integration; do not write a second.
 
 ## 1. Check it does not exist
 
@@ -78,7 +78,7 @@ In `tests/instrument/test_<name>.py`, following `tests/instrument/test_spectral.
 
 ## 5. Make it public
 
-The class goes in the module's sorted `__all__`, then `src/radtrax/instrument/__init__.py` (import it, add it and, for a new module, the module name to `__all__`, sorted). Add a `## <name>` block to `docs/api/instrument.md` for a new module and mention the class in its intro; update the Instrument row of `docs/api/index.md`, the `instrument/` row of the `AGENTS.md` module table and `docs/llms.txt`.
+The class goes in the module's sorted `__all__`, then `src/radtrax/instrument/__init__.py` (import it, add it and, for a new module, the module name to `__all__`, sorted). Add a `## <name>` block to `docs/api/instrument.md` for a new module and mention the class in its intro; update the Instrument row of `docs/api/index.md`, the `instrument/` row of the module table in `.claude/rules/code.md` and `docs/llms.txt`.
 
 ## Checklist (every extension point)
 
@@ -90,6 +90,6 @@ The class goes in the module's sorted `__all__`, then `src/radtrax/instrument/__
 - [ ] Iterative solves stay in their valid domain (`band_brightness_temperature` solves in `ln T` so no Newton step leaves `T_b > 0`); anything that can leave the grid fails loudly.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
 - [ ] `uv run poe capabilities`.
-- [ ] The docs API page (`docs/api/instrument.md`, the `docs/api/index.md` row), `docs/llms.txt` and the `AGENTS.md` module table.
+- [ ] The docs API page (`docs/api/instrument.md`, the `docs/api/index.md` row), `docs/llms.txt` and the module table in `.claude/rules/code.md`.
 - [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/instrument`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.

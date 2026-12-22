@@ -5,11 +5,11 @@ description: Add a new RTSolver (optical properties, a surface and a viewing geo
 
 # Add a solver
 
-Read "The contracts" in `AGENTS.md` first. The protocol is `RTSolver` in `src/radtrax/solvers/beer_lambert.py`; the implementation to copy from is `BeerLambert` in the same file (plane-parallel, and `spherical=True` for each layer's spherical-shell air mass).
+Read "The contracts" in `.claude/rules/code.md` first. The protocol is `RTSolver` in `src/radtrax/solvers/beer_lambert.py`; the implementation to copy from is `BeerLambert` in the same file (plane-parallel, and `spherical=True` for each layer's spherical-shell air mass).
 
 ## 1. Check it does not exist
 
-Search `docs/api/capabilities.md`. A change to the air mass or the path is a flag or a variation on `BeerLambert`, not a second solver; a different physics (scattering, emission) is a new `RTSolver` in `src/radtrax/solvers/<name>.py`. Do not hand-write a tridiagonal or fixed-point solve inside it: use `lineax`, `gaussx_linalg.BlockTriDiag` or `optimistix` (the "Reuse before you write" table in `AGENTS.md`).
+Search `docs/api/capabilities.md`. A change to the air mass or the path is a flag or a variation on `BeerLambert`, not a second solver; a different physics (scattering, emission) is a new `RTSolver` in `src/radtrax/solvers/<name>.py`. Do not hand-write a tridiagonal or fixed-point solve inside it: use `lineax`, `gaussx_linalg.BlockTriDiag` or `optimistix` (the "Reuse before you write" table in `.claude/rules/code.md`).
 
 ## 2. Write the class
 
@@ -71,7 +71,7 @@ In `tests/solvers/test_<name>.py`, following `tests/solvers/test_beer_lambert.py
 
 ## 5. Make it public
 
-The class goes in the module's sorted `__all__`, then `src/radtrax/solvers/__init__.py` (import and `__all__`, with the module name if new). Add a `## <name>` block to `docs/api/solvers.md` for a new module and mention the solver in its intro paragraph; update the Solvers row of `docs/api/index.md`, the module table in `AGENTS.md` and `docs/llms.txt`.
+The class goes in the module's sorted `__all__`, then `src/radtrax/solvers/__init__.py` (import and `__all__`, with the module name if new). Add a `## <name>` block to `docs/api/solvers.md` for a new module and mention the solver in its intro paragraph; update the Solvers row of `docs/api/index.md`, the module table in `.claude/rules/code.md` and `docs/llms.txt`.
 
 ## Checklist (every extension point)
 
@@ -83,6 +83,6 @@ The class goes in the module's sorted `__all__`, then `src/radtrax/solvers/__ini
 - [ ] Iterative solves stay in their valid domain; document what happens outside it.
 - [ ] No float comparison between independently computed values tighter than about 1e-12, and every tolerance has a stated reason.
 - [ ] `uv run poe capabilities`.
-- [ ] The docs API page (`docs/api/solvers.md`, the `docs/api/index.md` row), `docs/llms.txt` and the `AGENTS.md` module table where the headline usage changes.
+- [ ] The docs API page (`docs/api/solvers.md`, the `docs/api/index.md` row), `docs/llms.txt` and the module table in `.claude/rules/code.md` where the headline usage changes.
 - [ ] `uv run --group lint ruff check .`, `uv run --group lint ruff format --check .`, `uv run poe typecheck`, `uv run pytest --no-cov tests/solvers`, `uv run poe docs-api`.
 - [ ] Run the `reuse-reviewer` and `numerics-reviewer` subagents (`radtrax-review`) on the diff before committing.
