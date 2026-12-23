@@ -1,6 +1,7 @@
 ---
 paths:
   - "tests/**"
+  - "lean/**"
 ---
 
 # Tests
@@ -21,8 +22,9 @@ docstring before changing what it checks.
 | `tests/test_exceptions.py` | The hierarchy: every error is a `RadtraxError` |
 | `tests/test_gradcheck.py` | The gradient-check harness rejects a 1 % wrong derivative, including on an entry 1e-4 of the Jacobian's scale, and accepts correct ones |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
+| `tests/proofs/` (tier `proof`) | Lean proofs, by [noether](https://github.com/pmocz/noether): the two-way transmission, its reciprocity and the unit absorption target; the layers' columns, hydrostatic thickness and slant path; the Legendre albedo's end values and mean; the slab's Beer–Lambert and Maclaurin forms; the matched filter's gain and its optimality; the band-ratio retrievals' invariances; the 3D-Var cost and gradient in whitened variables; the pixel sampling and its adjoint; the merge of batch moments |
 | `[tool.coverage.report] fail_under = 88` | Coverage of `src/radtrax` in the unit tier in CI, and in `uv run poe test-cov` |
-| `strict_markers = true` | Only the registered markers (`docs`, `slow`, `integration`, `validation`) exist |
+| `strict_markers = true` | Only the registered markers (`docs`, `slow`, `integration`, `validation`, `proof`) exist |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo), format, types on `src/radtrax` and `scripts` |
 
 ### Test tiers
@@ -34,15 +36,31 @@ The tiers, their names and the workflows are the same in every repository of the
 - **`@pytest.mark.slow`:** correct but over 5 s (a large sweep, a long fit). Make it smaller first. For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
 - **`@pytest.mark.integration`:** an end-to-end workflow, an optional dependency or external tool, or several stack libraries together.
 - **`@pytest.mark.validation`:** compares with a reference outside the repository. None here yet.
+- **`proof`:** a claim in `tests/proofs/`, proved in Lean. The folder's `conftest.py` sets the marker. See "Proofs" below.
 
 | Event | Tiers |
 |---|---|
 | Pull request | unit and docs, by what changed |
 | Pull request with the `ci:full` label | slow and integration too |
+| Pull request that changes the source, `tests/proofs/`, `lean/` or the dependencies | the proofs whose statement changed (see "Proofs") |
+| Pull request with the `ci:proof` label | every proof |
 | Push to main, or `gh workflow run ci.yml --ref <branch>` | unit, docs, slow, integration |
-| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python |
+| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python; the proofs on one |
 
 Coverage of the unit tier is gated by `fail_under` in `pyproject.toml`. `environments.yml` installs radtrax without extras and checks gate P5. A failure on main files an issue labelled `ci-failure`. `uv run --script .github/scripts/ci.py plan origin/main` shows what a branch would run. What differs from other repositories goes in `[tool.geostack.ci]` in `pyproject.toml`; `ci.yml` and the `ci*.py` scripts are synced from pypackage_template and are never edited here.
+
+### Proofs
+
+A proof holds for every value of its arguments for which each division, logarithm and root in it is defined, where a test holds for the ones it tries. It treats numbers as exact, so it says nothing about rounding or underflow: keep the numerical test of the same property.
+
+- `claim` in `tests/proofs/_scalars.py` proves a claim about numbers, or about arrays at the sizes that its `shapes` give (1 to 4 of each: layers, wavelengths, bands, pixels or samples). It says nothing about other sizes, so keep them small and say them in the module's docstring.
+- The claim traces the library's own function, with a few JAX functions written out because noether 0.3.1 lacks them: `log1p`, `lax.scan`, `jacfwd`, and the primitives in `_MORE_PRIMITIVES`. `eqx.error_if` is dropped: assume what it checks.
+- Keep pressures and other inputs symbolic. JAX folds numbers into rounded constants, and an identity that holds up to rounding is false for Lean. Where a size gives a fraction such as 1/3, choose one that gives an exact one.
+- Not proved: the point-spread convolution (noether has no convolution) and the third-order Maclaurin slope (its 1/6 is rounded).
+- Beside each group of claims, put one that is false and must fail (`false=True`). It passes whenever Lean cannot prove it, so check with numbers that it is false.
+- On a pull request, CI compares each claim's Lean statement before and after the change, which needs no Lean, and proves only the claims that differ. `uv run poe test-proofs --since origin/main` does the same locally.
+- `uv run poe test-proofs` needs [elan](https://lean-lang.org/install/) and about 12 GB; the first run downloads Lean's library in about 3 minutes. `uv run poe install` installs noether, so a bare `pytest` then collects the claims too; add `--ignore=tests/proofs` to leave them out.
+- When Lean cannot finish a proof alone, noether writes a stub to `lean/Noether/Proofs/`: finish it there and commit it. The `stmt-hash` ties a proof to its statement: when the function changes, the proof fails as stale, so run the proofs again, copy the new statement and hash over, and repair it. Delete the stub of a claim that turned out false.
 
 ### Tests that assert on random draws
 
