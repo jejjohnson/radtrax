@@ -2578,7 +2578,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-github-actions-annotate-failures" },
-    { name = "radtrax", extra = ["geo"] },
+    { name = "radtrax", extra = ["geo", "hitran"] },
 ]
 docs = [
     { name = "ipykernel" },
@@ -2643,7 +2643,7 @@ dev = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-github-actions-annotate-failures", specifier = ">=0.3" },
-    { name = "radtrax", extras = ["geo"] },
+    { name = "radtrax", extras = ["geo", "hitran"] },
 ]
 docs = [
     { name = "ipykernel", specifier = ">=7.3.0" },
