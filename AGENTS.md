@@ -54,7 +54,7 @@ GeoStack package graph gets a cycle.
   (with the `openpyxl`, `tqdm` and `typing-extensions` it needs but does not
   declare), geotoolz and pipekit-ops; the base install stays JAX-only, with
   pipekit-array, pure Python, as the array backend of geophysix and radiomax. The
-  dev group installs `radtrax[geo]`, so CI runs the geo tests. Code in `geo/` imports only
+  dev group installs `radtrax[geo,hitran]`, so CI runs the geo and HAPI tests. Code in `geo/` imports only
   public geotoolz names, never `geoops._src`.
 - **Optional dependencies are lazy.** Anything behind an extra (`hitran`,
   `geo`, `bayes`) is imported inside the function that needs it,

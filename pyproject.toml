@@ -132,8 +132,9 @@ dev = [
     "pytest-cov>=7.1.0",
     "pre-commit>=4.6.2",
     "pytest-github-actions-annotate-failures>=0.3",
-    # The [geo] tests run in CI; the base install stays without it (gate P5).
-    "radtrax[geo]",
+    # The [geo] and [hitran] tests run in CI; the base install stays without
+    # both (gate P5).
+    "radtrax[geo,hitran]",
     # jaxtyping's pytest hook checks every radtrax shape at run time (#81).
     "beartype>=0.23.1",
     # property tests of the matched-filter score noise and sensitivity.
