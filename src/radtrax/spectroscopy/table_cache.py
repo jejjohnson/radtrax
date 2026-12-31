@@ -62,7 +62,9 @@ __all__ = [
 #: The HITRAN edition HAPI serves today; part of every table's cache key. A
 #: label, not detected from HAPI: when HITRANonline moves to a new edition,
 #: change it (or pass ``hitran_version``) so new builds get new cache keys.
-HITRAN_VERSION = "HITRAN2020"
+#: Tables built while the label was still ``"HITRAN2020"`` load with
+#: ``hitran_version="HITRAN2020"``; the recent ones hold HITRAN2024 lines.
+HITRAN_VERSION = "HITRAN2024"
 #: The builder's conventions; part of every table's cache key, bumped when a
 #: rebuild changes the numbers. 2: every isotopologue, lines cut at ±25 cm⁻¹
 #: (radtrax#172); tables of version 1 (isotopologue 1, 50 half-widths) no
