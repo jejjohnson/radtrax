@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/jejjohnson/radtrax/compare/v0.2.5...v0.2.6) (2027-01-01)
+
+
+### Bug Fixes
+
+* **spectroscopy:** label new tables with the hitran edition they hold ([#375](https://github.com/jejjohnson/radtrax/issues/375)) ([88dca7b](https://github.com/jejjohnson/radtrax/commit/88dca7b33d614c76b8a51cced72d76109d3446ab))
+
 ## [0.2.5](https://github.com/jejjohnson/radtrax/compare/v0.2.4...v0.2.5) (2026-12-25)
 
 
