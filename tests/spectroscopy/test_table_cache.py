@@ -53,8 +53,8 @@ def test_cache_location(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert table_cache_dir() == tmp_path / "xdg" / "radtrax" / "tables"
     path = table_path("CH4", cache_dir=tmp_path)
-    assert path == tmp_path / f"CH4_{V0_GRID.key()}_HITRAN2020_v{TABLE_VERSION}.nc"
-    assert table_path("CH4", hitran_version="HITRAN2024", cache_dir=tmp_path) != path
+    assert path == tmp_path / f"CH4_{V0_GRID.key()}_HITRAN2024_v{TABLE_VERSION}.nc"
+    assert table_path("CH4", hitran_version="HITRAN2020", cache_dir=tmp_path) != path
 
 
 # ── loading ──────────────────────────────────────────────────────────────────
